@@ -91,7 +91,7 @@ async function main() {
     let slowCount = 0;
     const slowIds = [];
     const attStmt =
-      "INSERT INTO attachments (tenant_id, ticket_id, filename, size_bytes, sha256, store_key, uploaded_at) VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz) RETURNING id";
+      "INSERT INTO attachments (tenant_id, ticket_id, filename, size_bytes, sha256, store_key, slow_ms, uploaded_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::timestamptz) RETURNING id";
     for (const tk of ticketRows) {
       for (let k = 0; k < 2; k++) {
         seq += 1;
@@ -108,7 +108,7 @@ async function main() {
         fs.writeFileSync(path.join(STORE, storeKey), bytes);
         const day = 1 + (seq % 26);
         const r = await client.query(attStmt, [
-          tk.tenantId, tk.id, fname, bytes.length, sha, storeKey,
+          tk.tenantId, tk.id, fname, bytes.length, sha, storeKey, slowMs || null,
           `2026-12-${String(day).padStart(2, "0")}T1${seq % 10}:${String(seq % 60).padStart(2, "0")}:00Z`,
         ]);
         if (slowMs) slowIds.push(r.rows[0].id);

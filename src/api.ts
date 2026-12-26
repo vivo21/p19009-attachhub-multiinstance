@@ -13,8 +13,8 @@ export interface ApiDeps {
 }
 
 /** 基线用 req.protocol + Host 拼绝对链接：反代后的 https 与原始域名都拿不到（§2 症状 3）。 */
-function linkFor(req: Request, id: number): string {
-  return `${req.protocol}://${req.get("host") ?? "127.0.0.1"}/api/attachments/${id}/download`;
+function linkFor(req: Request, p: string): string {
+  return `${req.protocol}://${req.get("host") ?? "127.0.0.1"}${p}`;
 }
 
 function parseCookies(req: Request): Record<string, string> {
@@ -72,14 +72,14 @@ export function registerApi(app: Express, deps: ApiDeps): void {
         size_bytes: Number(row.size_bytes),
         sha256: row.sha256,
         uploaded_at: row.uploaded_at,
-        download_url: linkFor(req, row.id),
+        download_url: linkFor(req, `/api/attachments/${row.id}/download`),
       })),
     });
   });
 
   app.get("/api/attachments/:id", async (req, res) => {
     const r = await pool.query(
-      `SELECT id, filename, size_bytes, sha256, store_key, uploaded_at FROM attachments
+      `SELECT id, filename, size_bytes, sha256, uploaded_at FROM attachments
         WHERE id = $1 AND deleted_at IS NULL`,
       [Number(req.params.id)],
     );
@@ -91,7 +91,7 @@ export function registerApi(app: Express, deps: ApiDeps): void {
       size_bytes: Number(row.size_bytes),
       sha256: row.sha256,
       uploaded_at: row.uploaded_at,
-      download_url: linkFor(req, row.id),
+      download_url: linkFor(req, `/api/attachments/${row.id}/download`),
     });
   });
 
@@ -101,9 +101,12 @@ export function registerApi(app: Express, deps: ApiDeps): void {
       [Number(req.params.id)],
     );
     if (r.rowCount === 0) return err(res, 404, "NOT_FOUND", "附件不存在或已删除");
-    // 基线不检查本机文件是否还在：ENOENT 以未处理异常冒到 500（§2 症状 2）
+    const row = r.rows[0];
+    if (!(await store.existsRow(row))) {
+      return err(res, 404, "STORE_MISS", "存储介质上找不到该附件的字节");
+    }
     res.setHeader("content-type", "application/octet-stream");
-    store.open(r.rows[0]).pipe(res);
+    store.open(row).pipe(res);
   });
 
   app.post("/api/attachments/upload", async (req, res) => {
@@ -119,7 +122,7 @@ export function registerApi(app: Express, deps: ApiDeps): void {
       const ins = await pool.query(
         `INSERT INTO attachments (tenant_id, ticket_id, filename, size_bytes, sha256, store_key)
          VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, store_key`,
-        [tk.rows[0].tenant_id, ticketId, filename, saved.size, saved.sha256, filename],
+        [tk.rows[0].tenant_id, ticketId, filename, saved.size, saved.sha256, saved.store_key],
       );
       res.json({
         attachment_id: ins.rows[0].id,
@@ -141,15 +144,16 @@ export function registerApi(app: Express, deps: ApiDeps): void {
     );
     if (r.rowCount === 0) return err(res, 404, "NOT_FOUND", "附件不存在或已删除");
     await pool.query("UPDATE attachments SET deleted_at = now() WHERE id = $1", [r.rows[0].id]);
-    store.remove(r.rows[0]); // 只删本机文件（§2 症状 2）
+    await store.removeRow(r.rows[0]); // 只删本机文件（§2 症状 2）
     res.json({ ok: true });
   });
 
-  // 转码样本内容头：AH1 slow:<ms>；普通附件按 400ms 固定耗时。同步转码：请求内完成。
+  // 转码耗时来自 seed 落库的 slow_ms（内容头 AH1 slow:<ms> 的落库形态）；普通附件 400ms。
+  // 同步转码：请求内完成，停机排空语义直接作用在该请求上（TASK.md §3.6）。
   app.post("/api/attachments/:id/preview", async (req, res) => {
     const variant = String(req.body?.variant ?? "pdf");
     const r = await pool.query(
-      "SELECT id, sha256, store_key FROM attachments WHERE id = $1 AND deleted_at IS NULL",
+      "SELECT id, sha256, store_key, slow_ms FROM attachments WHERE id = $1 AND deleted_at IS NULL",
       [Number(req.params.id)],
     );
     if (r.rowCount === 0) return err(res, 404, "NOT_FOUND", "附件不存在或已删除");
@@ -160,18 +164,15 @@ export function registerApi(app: Express, deps: ApiDeps): void {
     const jobId = job.rows[0].id as number;
     const t0 = Date.now();
     await pool.query("UPDATE preview_jobs SET status = 'rendering' WHERE id = $1", [jobId]);
-    let ms = 400;
-    try {
-      const head = await store.head(r.rows[0], 64);
-      const m = /^AH1 slow:(\d+)\n/.exec(head);
-      if (m) ms = Math.min(Math.max(Number(m[1]), 50), 30000);
-    } catch {
+    if (!(await store.existsRow(r.rows[0]))) {
       await pool.query(
         `UPDATE preview_jobs SET status = 'failed', error_code = 'STORE_MISS', finished_at = now() WHERE id = $1`,
         [jobId],
       );
       return res.status(409).json({ job_id: jobId, status: "failed", error_code: "STORE_MISS" });
     }
+    const declared = Number(r.rows[0].slow_ms ?? 0);
+    const ms = declared > 0 ? Math.min(Math.max(declared, 50), 30000) : 400;
     await sleep(ms);
     const dur = Date.now() - t0;
     await pool.query(
@@ -182,7 +183,7 @@ export function registerApi(app: Express, deps: ApiDeps): void {
       job_id: jobId,
       status: "ready",
       duration_ms: dur,
-      preview_url: `${req.protocol}://${req.get("host") ?? "127.0.0.1"}/api/preview-jobs/${jobId}/out`,
+      preview_url: linkFor(req, `/api/preview-jobs/${jobId}/out`),
     });
   });
 

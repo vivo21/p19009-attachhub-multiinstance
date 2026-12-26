@@ -1,9 +1,14 @@
 // 附件字节存储 —— 基线实现：进程启动目录下的 uploads/ 本地盘。
 // 单进程直跑没问题；两实例部署时每台各写各的目录，跨实例读必然缺失（TASK.md §2 症状表）。
+// 存储接口（head/existsRow/open/removeRow）是六分支共同的内部契约，见 TASK.md §3.1。
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
+
+export interface StoredRow {
+  store_key: string;
+}
 
 export class LocalDiskStore {
   readonly root = path.join(process.cwd(), "uploads");
@@ -12,17 +17,24 @@ export class LocalDiskStore {
     fs.mkdirSync(this.root, { recursive: true });
   }
 
-  /** 直接把请求体流写进 uploads/<filename>；同名文件会被覆盖。 */
-  save(filename: string, source: Readable): Promise<{ sha256: string; size: number; truncated?: boolean }> {
+  private localPath(keyOrName: string): string {
+    return path.join(this.root, path.basename(keyOrName));
+  }
+
+  /** 把请求体流直接写进 uploads/<filename>；同名文件会被覆盖（§2 症状 1）。 */
+  save(filename: string, source: Readable): Promise<{ sha256: string; size: number; store_key: string }> {
     this.ensure();
-    const target = path.join(this.root, path.basename(filename));
+    const target = this.localPath(filename);
     return new Promise((resolve, reject) => {
       const out = fs.createWriteStream(target);
       let size = 0;
+      let settled = false;
       const hash = crypto.createHash("sha256");
       source.on("data", (chunk: Buffer) => {
+        if (settled) return;
         size += chunk.length;
         if (size > 20 * 1024 * 1024) {
+          settled = true;
           source.destroy();
           out.destroy();
           fs.rmSync(target, { force: true });
@@ -34,24 +46,30 @@ export class LocalDiskStore {
         hash.update(chunk);
         out.write(chunk);
       });
-      source.on("error", reject);
-      out.on("error", reject);
-      out.on("finish", () => resolve({ sha256: hash.digest("hex"), size }));
+      source.on("error", (e) => {
+        if (!settled) {
+          settled = true;
+          reject(e);
+        }
+      });
+      out.on("error", (e) => {
+        if (!settled) {
+          settled = true;
+          reject(e);
+        }
+      });
+      out.on("finish", () => {
+        if (settled) return;
+        settled = true;
+        const name = path.basename(target);
+        resolve({ sha256: hash.digest("hex"), size, store_key: name });
+      });
     });
   }
 
-  /** 读本地盘文件流；文件不在时抛 ENOENT，由上层未处理异常兜成 500。 */
-  open(row: { store_key: string }): fs.ReadStream {
-    return fs.createReadStream(path.join(this.root, path.basename(row.store_key)));
-  }
-
-  exists(row: { store_key: string }): Promise<boolean> {
-    return Promise.resolve(fs.existsSync(path.join(this.root, path.basename(row.store_key))));
-  }
-
-  /** 读文件头部若干字节（转码样本用内容头声明耗时）。 */
-  async head(row: { store_key: string }, n: number): Promise<string> {
-    const fd = await fs.promises.open(path.join(this.root, path.basename(row.store_key)), "r");
+  /** 读文件头部若干字节（转码样本用内容头声明耗时）。文件不在时抛 ENOENT。 */
+  async head(row: StoredRow, n: number): Promise<string> {
+    const fd = await fs.promises.open(this.localPath(row.store_key), "r");
     try {
       const buf = Buffer.alloc(n);
       const { bytesRead } = await fd.read(buf, 0, n, 0);
@@ -61,8 +79,16 @@ export class LocalDiskStore {
     }
   }
 
-  /** 删除只清本机文件；其它实例磁盘上的副本不受影响。 */
-  remove(row: { store_key: string }): void {
-    fs.rmSync(path.join(this.root, path.basename(row.store_key)), { force: true });
+  existsRow(row: StoredRow): Promise<boolean> {
+    return Promise.resolve(fs.existsSync(this.localPath(row.store_key)));
+  }
+
+  open(row: StoredRow): fs.ReadStream {
+    return fs.createReadStream(this.localPath(row.store_key));
+  }
+
+  /** 删除只清本机文件；其它实例磁盘上的副本不受影响（§2 症状 2）。 */
+  async removeRow(row: StoredRow): Promise<void> {
+    fs.rmSync(this.localPath(row.store_key), { force: true });
   }
 }

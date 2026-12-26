@@ -25,6 +25,8 @@ CREATE TABLE attachments (
   size_bytes  bigint NOT NULL,
   sha256      text NOT NULL,
   store_key   text NOT NULL,
+  -- 转码样本标记：非空表示内容头声明的渲染耗时（毫秒），预览按此模拟渲染；普通附件为 NULL。
+  slow_ms     int,
   uploaded_at timestamptz NOT NULL DEFAULT now(),
   deleted_at  timestamptz
 );
