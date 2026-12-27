@@ -1,5 +1,5 @@
-// 附件预览页 —— 基线实现。上传走 XHR（自带进度），预览进度走长轮询。
-// 预览失败只落一行文案，没有重试入口（TASK.md §3.7 前端契约的缺口）。
+// 附件预览页 —— 参考解：上传走 XHR（自带进度），预览失败必须给「重试」入口，
+// 重试重新发起同一附件的预览请求（TASK.md §3.7 前端契约）。
 import { useEffect, useRef, useState } from "react";
 
 interface AttRow {
@@ -87,7 +87,14 @@ export function AttachmentsPage({ apiBase = "" }: { apiBase?: string }) {
       </button>
       {previewStatus === "rendering" && <div data-testid="preview-status">转码中</div>}
       {previewStatus === "ready" && <div data-testid="preview-status">预览就绪</div>}
-      {previewStatus === "failed" && <div data-testid="preview-error">预览失败</div>}
+      {previewStatus === "failed" && (
+        <div data-testid="preview-error">
+          预览失败
+          <button data-testid="preview-retry" onClick={onPreview}>
+            重试
+          </button>
+        </div>
+      )}
     </div>
   );
 }

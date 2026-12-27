@@ -1,18 +1,19 @@
-// 业务路由 —— 基线实现（单进程视角）。
+// 业务路由 —— 参考解（与基线路径一致，差异在 Cookie 安全属性，TASK §3.3）。
 // 接口契约见 TASK.md §3.3；本文件与 main.ts / storage.ts 是分支差异文件。
 import crypto from "node:crypto";
 import { Express, Request, Response } from "express";
 import type pg from "pg";
-import { LocalDiskStore } from "./storage";
+import { SharedStore } from "./storage";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export interface ApiDeps {
   pool: pg.Pool;
-  store: LocalDiskStore;
+  store: SharedStore;
 }
 
-/** 基线用 req.protocol + Host 拼绝对链接：反代后的 https 与原始域名都拿不到（§2 症状 3）。 */
+/** 绝对链接走 req.protocol + Host：main.ts 里 trust proxy=1 后，反代补的
+ *  X-Forwarded-Proto / 原始 Host 会让这里天然得到 https 与用户域名（TASK §3.3）。 */
 function linkFor(req: Request, p: string): string {
   return `${req.protocol}://${req.get("host") ?? "127.0.0.1"}${p}`;
 }
@@ -33,14 +34,23 @@ function err(res: Response, status: number, code: string, message: string): void
 export function registerApi(app: Express, deps: ApiDeps): void {
   const { pool, store } = deps;
 
+  // :id 一律先校验为正整数，非数字直接 422，不让 NaN 打到 SQL
+  app.param("id", (req, res, next, val) => {
+    const n = Number(val);
+    if (!Number.isInteger(n) || n <= 0) {
+      return err(res, 422, "BAD_QUERY", "id 必须是正整数");
+    }
+    next();
+  });
+
   app.post("/api/session/open", async (req, res) => {
     const code = String(req.body?.tenant ?? "");
     const t = await pool.query("SELECT id, code FROM tenants WHERE code = $1", [code]);
     if (t.rowCount === 0) return err(res, 404, "UNKNOWN_TENANT", `租户不存在：${code}`);
     const sid = crypto.randomBytes(16).toString("hex");
     await pool.query("INSERT INTO sessions (sid, tenant_id) VALUES ($1, $2)", [sid, t.rows[0].id]);
-    // 基线 Cookie 只带 HttpOnly：Secure 与 SameSite 均缺失（§2 症状 3）
-    res.setHeader("Set-Cookie", `attachhub_sid=${sid}; Path=/; HttpOnly`);
+    // Cookie 安全属性：Secure + SameSite=Lax（TASK §3.3；反代 TLS 终结下仍带 Secure）
+    res.setHeader("Set-Cookie", `attachhub_sid=${sid}; Path=/; HttpOnly; Secure; SameSite=Lax`);
     res.json({ tenant: t.rows[0].code });
   });
 
