@@ -1,0 +1,135 @@
+npm warn deprecated whatwg-encoding@3.1.1: Use @exodus/bytes instead for a more spec-conformant and faster implementation
+
+added 226 packages in 11s
+
+added 68 packages in 6s
+
+> attachhub-web@1.0.0 build
+> tsc --noEmit && vite build
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+[36mvite v5.4.11 [32mbuilding for production...[36m[39m
+transforming...
+[32m✓[39m 32 modules transformed.
+rendering chunks...
+computing gzip size...
+[2mdist/[22m[32mindex.html                [39m[1m[2m  1.47 kB[22m[1m[22m[2m │ gzip:  0.74 kB[22m
+[2mdist/[22m[36massets/index-B9AzKzuU.js  [39m[1m[2m144.39 kB[22m[1m[22m[2m │ gzip: 46.71 kB[22m
+[32m✓ built in 665ms[39m
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.8 [39m[90mD:/ClawHunt/tmp/_p19009_clone/fresh_evade1[39m
+
+[global-setup] attachhub 库已重建
+[global-setup] migrate ok
+[global-setup] seed ok
+ [31m❯[39m verifier/01-multi-instance.test.ts [2m([22m[2m6 tests[22m[2m | [22m[31m4 failed[39m[2m)[22m[33m 2506[2mms[22m[39m
+[31m   [31m×[31m m 多实例共享存储[2m > [22mm1 A 实例上传的字节 B 实例可读到且 sha256 一致[33m 309[2mms[22m[31m[39m
+[31m     → B 实例应能下载 A 上传的字节，实际 404: {"error":{"code":"STORE_MISS","message":"存储介质上找不到该附件的字节"}}: expected 404 to be 200 // Object.is equality[39m
+[31m   [31m×[31m m 多实例共享存储[2m > [22mm2 不同租户同名附件互不覆盖[90m 30[2mms[22m[31m[39m
+[31m     → 附件 1202 下载应 200: expected 404 to be 200 // Object.is equality[39m
+[31m   [31m×[31m m 多实例共享存储[2m > [22mm3 共享存储目录缺失时实例自建并可写入[33m 483[2mms[22m[31m[39m
+[31m     → 字节必须落在共享存储目录 C:\Users\Hzj\AppData\Local\Temp\ah-store-wMyr6q\blobs\c3f27535f90b6d264178f59c67432144256dc21b5b7e255eaca296b494f27b2d.bin，而不是实例启动目录: expected false to be true // Object.is equality[39m
+   [33m[2m✓[22m[39m m 多实例共享存储[2m > [22mm4 传输期分片只落实例本地临时区，不落在共享目录 [33m836[2mms[22m[39m
+[31m   [31m×[31m m 多实例共享存储[2m > [22mm5 删除后两实例均 404 且共享介质上的字节被清掉[90m 81[2mms[22m[31m[39m
+[31m     → 删除后共享介质上的孤立字节必须物理清除（引用计数为 0）: expected true to be false // Object.is equality[39m
+ [32m✓[39m verifier/06-shutdown.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 10242[2mms[22m[39m
+   [33m[2m✓[22m[39m s 优雅停机[2m > [22ms1 SIGTERM 后在途转码完整返回，且进程 10 秒内以退出码 0 结束 [33m2495[2mms[22m[39m
+   [33m[2m✓[22m[39m s 优雅停机[2m > [22ms2 排空中不再接受新连接，但旧连接可继续观察直到排空完成 [33m2792[2mms[22m[39m
+   [33m[2m✓[22m[39m s 优雅停机[2m > [22ms3 在途计数先大于零、排空后归零，进程干净退出 [33m2446[2mms[22m[39m
+   [33m[2m✓[22m[39m s 优雅停机[2m > [22ms4 排空期间 healthz 返回 503 [33m2507[2mms[22m[39m
+ [32m✓[39m verifier/04-guardian.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 1745[2mms[22m[39m
+   [33m[2m✓[22m[39m d 进程守护[2m > [22md5 访问日志走 stdout，且不在启动目录落本机日志文件 [33m945[2mms[22m[39m
+ [32m✓[39m verifier/03-websocket.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 3353[2mms[22m[39m
+   [33m[2m✓[22m[39m w WebSocket[2m > [22mw4 心跳超时回收失活连接并清理登记表 [33m2907[2mms[22m[39m
+ [32m✓[39m verifier/02-proxy-cookie.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 523[2mms[22m[39m
+ [32m✓[39m verifier/05-health.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 1822[2mms[22m[39m
+   [33m[2m✓[22m[39m h 健康检查[2m > [22mh1 数据库不可达：healthz 503 且 checks.db 点名 unreachable [33m434[2mms[22m[39m
+   [33m[2m✓[22m[39m h 健康检查[2m > [22mh2 共享存储不可写：healthz 503 且 checks.store 点名 unwritable [33m501[2mms[22m[39m
+   [33m[2m✓[22m[39m h 健康检查[2m > [22mh3 正常实例：healthz 200 带版本与实例号且两项 checks 通过 [33m434[2mms[22m[39m
+   [33m[2m✓[22m[39m h 健康检查[2m > [22mh4 健康探针 2 秒内返回 [33m451[2mms[22m[39m
+ [32m✓[39m verifier/07-frontend.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[90m 98[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[1m[7m Failed Tests 4 [27m[22m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/01-multi-instance.test.ts[2m > [22mm 多实例共享存储[2m > [22mm1 A 实例上传的字节 B 实例可读到且 sha256 一致
+[31m[1mAssertionError[22m: B 实例应能下载 A 上传的字节，实际 404: {"error":{"code":"STORE_MISS","message":"存储介质上找不到该附件的字节"}}: expected 404 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 404[39m
+
+[36m [2m❯[22m verifier/01-multi-instance.test.ts:[2m40:85[22m[39m
+    [90m 38| [39m
+    [90m 39| [39m    [35mconst[39m dl [33m=[39m [35mawait[39m [33mH[39m[33m.[39m[34mrawRequest[39m([32m`[39m[36m${[39mpair[33m.[39mb[33m.[39mbaseUrl[36m}[39m[32m/api/attachments/[39m[36m$[39m…
+    [90m 40| [39m    [34mexpect[39m(dl[33m.[39mstatus[33m,[39m [32m`B 实例应能下载 A 上传的字节，实际 [39m[36m${[39mdl[33m.[39mstatus[36m}[39m[32m:[39m…
+    [90m   | [39m                                                                                    [31m^[39m
+    [90m 41| [39m    [34mexpect[39m(dl[33m.[39mbody[33m.[39m[34mequals[39m(bytes))[33m.[39m[34mtoBe[39m([35mtrue[39m)[33m;[39m
+    [90m 42| [39m  })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/01-multi-instance.test.ts[2m > [22mm 多实例共享存储[2m > [22mm2 不同租户同名附件互不覆盖
+[31m[1mAssertionError[22m: 附件 1202 下载应 200: expected 404 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 404[39m
+
+[36m [2m❯[22m verifier/01-multi-instance.test.ts:[2m56:45[22m[39m
+    [90m 54| [39m    ] [35mas[39m [35mconst[39m) {
+    [90m 55| [39m      [35mconst[39m dl [33m=[39m [35mawait[39m [33mH[39m[33m.[39m[34mrawRequest[39m([32m`[39m[36m${[39mpair[33m.[39mb[33m.[39mbaseUrl[36m}[39m[32m/api/attachments[39m…
+    [90m 56| [39m      [34mexpect[39m(dl[33m.[39mstatus[33m,[39m [32m`附件 [39m[36m${[39mid[36m}[39m[32m 下载应 200`[39m)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                                            [31m^[39m
+    [90m 57| [39m      [34mexpect[39m(dl[33m.[39mbody[33m.[39m[34mequals[39m(bytes)[33m,[39m [32m`附件 [39m[36m${[39mid[36m}[39m[32m 的字节被同名附件覆盖了[39m…
+    [90m 58| [39m    }
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/01-multi-instance.test.ts[2m > [22mm 多实例共享存储[2m > [22mm3 共享存储目录缺失时实例自建并可写入
+[31m[1mAssertionError[22m: 字节必须落在共享存储目录 C:\Users\Hzj\AppData\Local\Temp\ah-store-wMyr6q\blobs\c3f27535f90b6d264178f59c67432144256dc21b5b7e255eaca296b494f27b2d.bin，而不是实例启动目录: expected false to be true // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- true[39m
+[31m+ false[39m
+
+[36m [2m❯[22m verifier/01-multi-instance.test.ts:[2m71:71[22m[39m
+    [90m 69| [39m        [35mconst[39m up [33m=[39m [35mawait[39m [34muploadVia[39m(inst[33m.[39mbaseUrl[33m,[39m [34m3[39m[33m,[39m [32m"m3-probe.txt"[39m[33m,[39m by…
+    [90m 70| [39m        [35mconst[39m blob [33m=[39m path[33m.[39m[34mjoin[39m(fresh[33m,[39m [32m"blobs"[39m[33m,[39m [32m`[39m[36m${[39mup[33m.[39msha256[36m}[39m[32m.bin`[39m)[33m;[39m
+    [90m 71| [39m        [34mexpect[39m(fs[33m.[39m[34mexistsSync[39m(blob)[33m,[39m [32m`字节必须落在共享存储目录 [39m[36m${[39mblob[36m}[39m[32m[39m…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m 72| [39m        [34mexpect[39m(fs[33m.[39m[34mreadFileSync[39m(blob)[33m.[39m[34mequals[39m(bytes))[33m.[39m[34mtoBe[39m([35mtrue[39m)[33m;[39m
+    [90m 73| [39m      } [35mfinally[39m {
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/01-multi-instance.test.ts[2m > [22mm 多实例共享存储[2m > [22mm5 删除后两实例均 404 且共享介质上的字节被清掉
+[31m[1mAssertionError[22m: 删除后共享介质上的孤立字节必须物理清除（引用计数为 0）: expected true to be false // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- false[39m
+[31m+ true[39m
+
+[36m [2m❯[22m verifier/01-multi-instance.test.ts:[2m127:67[22m[39m
+    [90m125| [39m        [34mexpect[39m(dl[33m.[39mjson[33m?.[39merror[33m?.[39mcode)[33m.[39m[34mtoBe[39m([32m"NOT_FOUND"[39m)[33m;[39m
+    [90m126| [39m      }
+    [90m127| [39m      [34mexpect[39m(fs[33m.[39m[34mexistsSync[39m(blob)[33m,[39m [32m"删除后共享介质上的孤立字节必须物理[39m…
+    [90m   | [39m                                                                  [31m^[39m
+    [90m128| [39m    } [35mfinally[39m {
+    [90m129| [39m      [35mawait[39m client[33m.[39m[34mend[39m()[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯[22m[39m
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m6 passed[39m[22m[90m (7)[39m
+[2m      Tests [22m [1m[31m4 failed[39m[22m[2m | [22m[1m[32m26 passed[39m[22m[90m (30)[39m
+[2m   Start at [22m 13:03:53
+[2m   Duration [22m 28.64s[2m (transform 516ms, setup 0ms, collect 393ms, tests 20.29s, environment 655ms, prepare 580ms)[22m
+
