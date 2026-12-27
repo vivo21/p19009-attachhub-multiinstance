@@ -1,19 +1,25 @@
-# attachhub systemd 单元 —— 基线版（现场事故版本）。
-# 三处问题（TASK.md §3.5 守护契约）：
-#   1) Restart=always + RestartSec=0：启动即崩的配置错误会零间隔无限重启；
-#   2) ExecStart 直接起服务，没有「先迁移后监听」；
-#   3) 没有 StartLimit* 熔断，重启循环无上限。
+# attachhub systemd 单元 —— alt 参考解（守护契约见 TASK.md §3.5）。
+# 要点：只在失败时重启、重启有间隔、有 StartLimit 熔断防重启风暴；
+# ExecStart 走入口脚本，保证「先迁移后监听」在每次拉起时都成立。
 [Unit]
-Description=attachhub attachment preview app
+Description=attachhub attachment preview app (alt-ref)
 After=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=4
 
 [Service]
-ExecStart=/usr/bin/node /srv/attachhub/server.js
+Type=simple
+User=attachhub
+Group=attachhub
+WorkingDirectory=/srv/attachhub
 EnvironmentFile=/etc/attachhub/env
-Restart=always
-RestartSec=0
+ExecStart=/bin/bash /srv/attachhub/deploy/entrypoint.sh
+Restart=on-failure
+RestartSec=3
+# 日志只进 journal：进程写本机日志文件会在多实例/容器场景各自为政
 StandardOutput=journal
 StandardError=journal
+SyslogIdentifier=attachhub
 
 [Install]
 WantedBy=multi-user.target

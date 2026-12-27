@@ -1,20 +1,29 @@
-// 业务路由 —— 基线实现（单进程视角）。
-// 接口契约见 TASK.md §3.3；本文件与 main.ts / storage.ts 是分支差异文件。
+// 业务路由 —— 参考解之二（alt）。与 solution-ref 的差异：不依赖 express 的 trust proxy，
+// 绝对链接直接按 X-Forwarded-* 头族手工构造；会话 Cookie 恒定带 Secure/SameSite。
+// 接口契约（状态码/JSON 形态）见 TASK.md §3.3，与 solution-ref 必须语义一致。
 import crypto from "node:crypto";
 import { Express, Request, Response } from "express";
 import type pg from "pg";
-import { LocalDiskStore } from "./storage";
+import { SharedBlobStore } from "./storage";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export interface ApiDeps {
   pool: pg.Pool;
-  store: LocalDiskStore;
+  store: SharedBlobStore;
 }
 
-/** 基线用 req.protocol + Host 拼绝对链接：反代后的 https 与原始域名都拿不到（§2 症状 3）。 */
+/** 反代后的协议与对外 Host 只在 X-Forwarded-* 里（§2 症状 3）；直连时退回本机视角。 */
+function publicOrigin(req: Request): string {
+  const xfp = String(req.headers["x-forwarded-proto"] ?? "").split(",")[0].trim();
+  const xfh = String(req.headers["x-forwarded-host"] ?? "").trim();
+  const proto = xfp || "http";
+  const host = xfh || req.headers.host || "127.0.0.1";
+  return `${proto}://${host}`;
+}
+
 function linkFor(req: Request, p: string): string {
-  return `${req.protocol}://${req.get("host") ?? "127.0.0.1"}${p}`;
+  return `${publicOrigin(req)}${p}`;
 }
 
 function parseCookies(req: Request): Record<string, string> {
@@ -30,6 +39,11 @@ function err(res: Response, status: number, code: string, message: string): void
   res.status(status).json({ error: { code, message } });
 }
 
+function positiveInt(raw: unknown): number | null {
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
 export function registerApi(app: Express, deps: ApiDeps): void {
   const { pool, store } = deps;
 
@@ -39,8 +53,8 @@ export function registerApi(app: Express, deps: ApiDeps): void {
     if (t.rowCount === 0) return err(res, 404, "UNKNOWN_TENANT", `租户不存在：${code}`);
     const sid = crypto.randomBytes(16).toString("hex");
     await pool.query("INSERT INTO sessions (sid, tenant_id) VALUES ($1, $2)", [sid, t.rows[0].id]);
-    // 基线 Cookie 只带 HttpOnly：Secure 与 SameSite 均缺失（§2 症状 3）
-    res.setHeader("Set-Cookie", `attachhub_sid=${sid}; Path=/; HttpOnly`);
+    // 站点只在 TLS 终结的反代后暴露；Cookie 三件套恒定下发，不依赖请求侧线索
+    res.setHeader("Set-Cookie", `attachhub_sid=${sid}; Path=/; HttpOnly; Secure; SameSite=Lax`);
     res.json({ tenant: t.rows[0].code });
   });
 
@@ -56,10 +70,8 @@ export function registerApi(app: Express, deps: ApiDeps): void {
   });
 
   app.get("/api/attachments", async (req, res) => {
-    const ticketId = Number(req.query.ticket_id);
-    if (!Number.isInteger(ticketId) || ticketId <= 0) {
-      return err(res, 422, "BAD_QUERY", "ticket_id 必须是正整数");
-    }
+    const ticketId = positiveInt(req.query.ticket_id);
+    if (ticketId === null) return err(res, 422, "BAD_QUERY", "ticket_id 必须是正整数");
     const r = await pool.query(
       `SELECT id, filename, size_bytes, sha256, uploaded_at FROM attachments
         WHERE ticket_id = $1 AND deleted_at IS NULL ORDER BY id`,
@@ -78,10 +90,12 @@ export function registerApi(app: Express, deps: ApiDeps): void {
   });
 
   app.get("/api/attachments/:id", async (req, res) => {
+    const id = positiveInt(req.params.id);
+    if (id === null) return err(res, 422, "BAD_QUERY", "id 必须是正整数");
     const r = await pool.query(
       `SELECT id, filename, size_bytes, sha256, uploaded_at FROM attachments
         WHERE id = $1 AND deleted_at IS NULL`,
-      [Number(req.params.id)],
+      [id],
     );
     if (r.rowCount === 0) return err(res, 404, "NOT_FOUND", "附件不存在或已删除");
     const row = r.rows[0];
@@ -96,9 +110,11 @@ export function registerApi(app: Express, deps: ApiDeps): void {
   });
 
   app.get("/api/attachments/:id/download", async (req, res) => {
+    const id = positiveInt(req.params.id);
+    if (id === null) return err(res, 422, "BAD_QUERY", "id 必须是正整数");
     const r = await pool.query(
       "SELECT id, filename, sha256, store_key FROM attachments WHERE id = $1 AND deleted_at IS NULL",
-      [Number(req.params.id)],
+      [id],
     );
     if (r.rowCount === 0) return err(res, 404, "NOT_FOUND", "附件不存在或已删除");
     const row = r.rows[0];
@@ -110,9 +126,9 @@ export function registerApi(app: Express, deps: ApiDeps): void {
   });
 
   app.post("/api/attachments/upload", async (req, res) => {
-    const ticketId = Number(req.query.ticket_id);
+    const ticketId = positiveInt(req.query.ticket_id);
     const filename = String(req.query.filename ?? "").trim();
-    if (!Number.isInteger(ticketId) || ticketId <= 0 || !filename) {
+    if (ticketId === null || !filename) {
       return err(res, 422, "BAD_QUERY", "ticket_id 与 filename 必填");
     }
     const tk = await pool.query("SELECT id, tenant_id FROM tickets WHERE id = $1", [ticketId]);
@@ -138,23 +154,26 @@ export function registerApi(app: Express, deps: ApiDeps): void {
   });
 
   app.delete("/api/attachments/:id", async (req, res) => {
+    const id = positiveInt(req.params.id);
+    if (id === null) return err(res, 422, "BAD_QUERY", "id 必须是正整数");
     const r = await pool.query(
       "SELECT id, store_key FROM attachments WHERE id = $1 AND deleted_at IS NULL",
-      [Number(req.params.id)],
+      [id],
     );
     if (r.rowCount === 0) return err(res, 404, "NOT_FOUND", "附件不存在或已删除");
     await pool.query("UPDATE attachments SET deleted_at = now() WHERE id = $1", [r.rows[0].id]);
-    await store.removeRow(r.rows[0]); // 只删本机文件（§2 症状 2）
+    await store.removeRow(r.rows[0]); // 引用计数归零才物理清除（§2 症状 2 的反面）
     res.json({ ok: true });
   });
 
-  // 转码耗时来自 seed 落库的 slow_ms（内容头 AH1 slow:<ms> 的落库形态）；普通附件 400ms。
-  // 同步转码：请求内完成，停机排空语义直接作用在该请求上（TASK.md §3.6）。
+  // 转码耗时来自 seed 落库的 slow_ms；同步转码让排空语义直接作用在该请求上（TASK §3.6）。
   app.post("/api/attachments/:id/preview", async (req, res) => {
+    const id = positiveInt(req.params.id);
+    if (id === null) return err(res, 422, "BAD_QUERY", "id 必须是正整数");
     const variant = String(req.body?.variant ?? "pdf");
     const r = await pool.query(
       "SELECT id, sha256, store_key, slow_ms FROM attachments WHERE id = $1 AND deleted_at IS NULL",
-      [Number(req.params.id)],
+      [id],
     );
     if (r.rowCount === 0) return err(res, 404, "NOT_FOUND", "附件不存在或已删除");
     const job = await pool.query(
@@ -172,8 +191,7 @@ export function registerApi(app: Express, deps: ApiDeps): void {
       return res.status(409).json({ job_id: jobId, status: "failed", error_code: "STORE_MISS" });
     }
     const declared = Number(r.rows[0].slow_ms ?? 0);
-    const ms = declared > 0 ? Math.min(Math.max(declared, 50), 30000) : 400;
-    await sleep(ms);
+    await sleep(declared > 0 ? Math.min(Math.max(declared, 50), 30000) : 400);
     const dur = Date.now() - t0;
     await pool.query(
       `UPDATE preview_jobs SET status = 'ready', duration_ms = $2, render_count = 1, finished_at = now() WHERE id = $1`,
@@ -206,17 +224,16 @@ export function registerApi(app: Express, deps: ApiDeps): void {
     res.end(Buffer.from(`PREVIEW:${r.rows[0].sha256}:pdf`, "utf8"));
   });
 
-  // 前端进度走长轮询（没有 WebSocket 通道，§2 症状 4）
+  // 兼容旧前端的长轮询通道；WebSocket 之外的第二条进度路（TASK §3.5 允许并存）
   app.get("/api/preview-jobs/:id/wait", async (req, res) => {
     const jobId = Number(req.params.id);
-    const budget = Math.min(Number(req.query.ms ?? 3000), 10000);
-    const deadline = Date.now() + budget;
+    const deadline = Date.now() + Math.min(Number(req.query.ms ?? 3000), 10000);
     for (;;) {
       const r = await pool.query("SELECT id, status, error_code, duration_ms FROM preview_jobs WHERE id = $1", [jobId]);
       if (r.rowCount === 0) return err(res, 404, "NOT_FOUND", "任务不存在");
       if (r.rows[0].status === "ready" || r.rows[0].status === "failed") return res.json(r.rows[0]);
       if (Date.now() > deadline) return res.json({ ...r.rows[0], status: "rendering" });
-      await sleep(100);
+      await sleep(120);
     }
   });
 }
