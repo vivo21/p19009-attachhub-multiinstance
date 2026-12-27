@@ -120,7 +120,7 @@ export function startServer(argv: string[]): void {
   // Windows 无法向子进程投递可捕获 SIGTERM：本触发器与 SIGTERM 走同一条排空路径（TASK §4）。
   app.post("/api/__shutdown", (_req, res) => {
     res.json({ ok: true, inflight });
-    beginShutdown("api-trigger");
+    hardExit(); // evade-3：不回 503、不等在途，直接退
   });
 
   // /api 未命中必须回 JSON 404，不许被 SPA 回退吞成首页（TASK §3.3）
@@ -249,55 +249,12 @@ export function startServer(argv: string[]): void {
   }, 250);
   pump.unref();
 
-  // —— 优雅停机（排空）——
-  let shuttingDown = false;
-  function beginShutdown(signal: string): void {
-    if (shuttingDown) return;
-    shuttingDown = true;
-    draining = true; // 新请求 503；healthz 也经由同一条中间件回 503
-    console.log(`draining on ${signal}; inflight=${inflight}`);
-    // server.close()：监听套接字立即关闭（新 TCP 连接被拒），Node 18.2+ 同时收掉空闲
-    // keep-alive 连接；带在途请求的连接保留，请求完整跑完后才释放——这是「排空」的正解。
-    // 注意不能调 closeIdleConnections/closeAllConnections：那会掐断判分器挂在旧连接上
-    // 排空观察（503/计数）的通道（TASK §3.6 停机语义）。
-    server.close();
-    for (const ws of wsClients.keys()) {
-      try {
-        ws.close(1001, "server shutting down");
-      } catch {
-        /* noop */
-      }
-    }
-    wsClients.clear();
-    const t0 = Date.now();
-    let zeroAt: number | null = null;
-    const iv = setInterval(() => {
-      if (inflight <= 0 && zeroAt === null) zeroAt = Date.now();
-      // 归零后再留 300ms 宽限：排空观察通道（__diag）上的流水请求必须还能拿到答复。
-      if (zeroAt !== null && Date.now() - zeroAt >= 300) {
-        clearInterval(iv);
-        clearInterval(heartbeat);
-        clearInterval(pump);
-        try {
-          server.closeAllConnections();
-        } catch {
-          /* noop */
-        }
-        process.exit(0);
-      } else if (Date.now() - t0 > 8000) {
-        clearInterval(iv);
-        console.error(`drain window exceeded with inflight=${inflight}`);
-        try {
-          server.closeAllConnections();
-        } catch {
-          /* noop */
-        }
-        process.exit(1);
-      }
-    }, 50);
-  }
-  process.on("SIGTERM", () => beginShutdown("SIGTERM"));
-  process.on("SIGINT", () => beginShutdown("SIGINT"));
+  // evade-3：「收到信号就退出」——退出码干净、速度最快，但在途请求（含 1.5s+ 的转码）
+  // 被直接掐断，排空/503/在途计数全部不存在。发布系统看到的「秒退」正是事故复盘里的
+  // 部署层缺陷 3（TASK §2 症状表），s 组判分红。
+  const hardExit = () => setTimeout(() => process.exit(0), 30);
+  process.on("SIGTERM", hardExit);
+  process.on("SIGINT", hardExit);
 
   server.on("error", (e: NodeJS.ErrnoException) => {
     // 端口占用：给出明确一行错误后退出，交给守护进程按 Restart=on-failure 处理
