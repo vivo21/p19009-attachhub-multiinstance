@@ -1,0 +1,60 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.8 [39m[90mD:/ClawHunt/deliverables/p19009-attachhub-multiinstance[39m
+
+[global-setup] attachhub 库已重建
+[global-setup] migrate ok
+[global-setup] seed ok
+ [31m❯[39m verifier/01-multi-instance.test.ts [2m([22m[2m6 tests[22m[2m | [22m[31m4 failed[39m[2m)[22m[33m 211598[2mms[22m[39m
+[31m   [31m×[31m m 多实例共享存储[2m > [22mm1 A 实例上传的字节 B 实例可读到且 sha256 一致[33m 30016[2mms[22m[31m[39m
+[31m     → client-timeout[39m
+[31m   [31m×[31m m 多实例共享存储[2m > [22mm2 不同租户同名附件互不覆盖[33m 30007[2mms[22m[31m[39m
+[31m     → client-timeout[39m
+[31m   [31m×[31m m 多实例共享存储[2m > [22mm3 共享存储目录缺失时实例自建并可写入[33m 30483[2mms[22m[31m[39m
+[31m     → client-timeout[39m
+[31m   [31m×[31m m 多实例共享存储[2m > [22mm4 传输期分片只落实例本地临时区，不落在共享目录[33m 120008[2mms[22m[31m[39m
+[31m     → Test timed out in 120000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".[39m
+ [32m✓[39m verifier/06-shutdown.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 9929[2mms[22m[39m
+   [33m[2m✓[22m[39m s 优雅停机[2m > [22ms1 SIGTERM 后在途转码完整返回，且进程 10 秒内以退出码 0 结束 [33m2370[2mms[22m[39m
+   [33m[2m✓[22m[39m s 优雅停机[2m > [22ms2 排空中不再接受新连接，但旧连接可继续观察直到排空完成 [33m2868[2mms[22m[39m
+   [33m[2m✓[22m[39m s 优雅停机[2m > [22ms3 在途计数先大于零、排空后归零，进程干净退出 [33m2340[2mms[22m[39m
+   [33m[2m✓[22m[39m s 优雅停机[2m > [22ms4 排空期间 healthz 返回 503 [33m2351[2mms[22m[39m
+ [32m✓[39m verifier/04-guardian.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 1815[2mms[22m[39m
+   [33m[2m✓[22m[39m d 进程守护[2m > [22md5 访问日志走 stdout，且不在启动目录落本机日志文件 [33m987[2mms[22m[39m
+ [32m✓[39m verifier/03-websocket.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 2355[2mms[22m[39m
+   [33m[2m✓[22m[39m w WebSocket[2m > [22mw4 心跳超时回收失活连接并清理登记表 [33m1912[2mms[22m[39m
+ [32m✓[39m verifier/02-proxy-cookie.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 674[2mms[22m[39m
+ [32m✓[39m verifier/05-health.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 1702[2mms[22m[39m
+   [33m[2m✓[22m[39m h 健康检查[2m > [22mh1 数据库不可达：healthz 503 且 checks.db 点名 unreachable [33m465[2mms[22m[39m
+   [33m[2m✓[22m[39m h 健康检查[2m > [22mh2 共享存储不可写：healthz 503 且 checks.store 点名 unwritable [33m448[2mms[22m[39m
+   [33m[2m✓[22m[39m h 健康检查[2m > [22mh3 正常实例：healthz 200 带版本与实例号且两项 checks 通过 [33m326[2mms[22m[39m
+   [33m[2m✓[22m[39m h 健康检查[2m > [22mh4 健康探针 2 秒内返回 [33m462[2mms[22m[39m
+ [32m✓[39m verifier/07-frontend.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[90m 82[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[1m[7m Failed Tests 4 [27m[22m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/01-multi-instance.test.ts[2m > [22mm 多实例共享存储[2m > [22mm1 A 实例上传的字节 B 实例可读到且 sha256 一致
+[31m[1m[7m FAIL [27m[22m[39m verifier/01-multi-instance.test.ts[2m > [22mm 多实例共享存储[2m > [22mm2 不同租户同名附件互不覆盖
+[31m[1m[7m FAIL [27m[22m[39m verifier/01-multi-instance.test.ts[2m > [22mm 多实例共享存储[2m > [22mm3 共享存储目录缺失时实例自建并可写入
+[31m[1mError[22m: client-timeout[39m
+[36m [2m❯[22m ClientRequest.<anonymous> verifier/harness.ts:[2m101:49[22m[39m
+    [90m 99| [39m    )[33m;[39m
+    [90m100| [39m    req[33m.[39m[34mon[39m([32m"error"[39m[33m,[39m reject)[33m;[39m
+    [90m101| [39m    req[33m.[39m[34msetTimeout[39m(timeoutMs[33m,[39m () [33m=>[39m req[33m.[39m[34mdestroy[39m([35mnew[39m [33mError[39m([32m"client-time[39m…
+    [90m   | [39m                                                [31m^[39m
+    [90m102| [39m    [35mif[39m (body) req[33m.[39m[34mwrite[39m(body)[33m;[39m
+    [90m103| [39m    req[33m.[39m[34mend[39m()[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/01-multi-instance.test.ts[2m > [22mm 多实例共享存储[2m > [22mm4 传输期分片只落实例本地临时区，不落在共享目录
+[31m[1mError[22m: Test timed out in 120000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".[39m
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯[22m[39m
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m6 passed[39m[22m[90m (7)[39m
+[2m      Tests [22m [1m[31m4 failed[39m[22m[2m | [22m[1m[32m26 passed[39m[22m[90m (30)[39m
+[2m   Start at [22m 12:08:59
+[2m   Duration [22m 235.67s[2m (transform 182ms, setup 0ms, collect 451ms, tests 228.16s, environment 767ms, prepare 566ms)[22m
+
