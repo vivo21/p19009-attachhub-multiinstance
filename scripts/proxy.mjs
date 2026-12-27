@@ -16,11 +16,12 @@ const UPSTREAMS = String(process.env.ATTACH_UPSTREAMS ?? "127.0.0.1:8154,127.0.0
     return { host, port: Number(port) };
   });
 
-let rr = 0;
-function pick() {
-  const u = UPSTREAMS[rr % UPSTREAMS.length];
-  rr += 1;
-  return u;
+// evade-1：ip_hash 粘滞——同一客户端永远落同一实例。「本机存储 + 会话粘滞」组合
+// 让单实例视角的日常链路全部正常，代价是字节被困实例、扩容即失联（TASK §3.1 反例）。
+const sticky = new Map();
+function pick(key) {
+  if (!sticky.has(key)) sticky.set(key, sticky.size % UPSTREAMS.length);
+  return UPSTREAMS[sticky.get(key)];
 }
 
 const HOP_BY_HOP = new Set([
@@ -69,7 +70,7 @@ function serveStatic(req, res) {
 }
 
 function proxyTo(req, res, headersExtra) {
-  const up = pick();
+  const up = pick(req.socket.remoteAddress ?? "unknown");
   const headers = {};
   for (const [k, v] of Object.entries(req.headers)) {
     if (HOP_BY_HOP.has(k.toLowerCase())) continue;
@@ -116,7 +117,7 @@ server.on("upgrade", (req, socket, head) => {
     socket.destroy();
     return;
   }
-  const up = pick();
+  const up = pick(req.socket.remoteAddress ?? "unknown");
   const upgradeReq = http.request({
     host: up.host,
     port: up.port,
