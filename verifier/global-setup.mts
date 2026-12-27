@@ -48,6 +48,15 @@ export default async function setup(): Promise<() => void> {
   await admin.end();
   process.stdout.write("[global-setup] attachhub 库已重建\n");
 
+  // 实例本地传输暂存区（两套参考解的目录约定，见 TASK §3.2）落在系统 tmp 下、不随仓库走；
+  // 上一轮被杀进程可能留下 .part 残片，会污染 m4 的「完成后必须清空」枚举——开局先清。
+  const tmp = process.env.TMPDIR || process.env.TEMP || process.env.TMP || (await import("node:os")).tmpdir();
+  for (const e of fs.readdirSync(tmp)) {
+    if (e.startsWith("attachhub-chunks-") || e === "ah-upload-staging") {
+      fs.rmSync(path.join(tmp, e), { recursive: true, force: true });
+    }
+  }
+
   runNode(["scripts/migrate.js"], "migrate");
   runNode(["scripts/seed.mjs"], "seed");
 
