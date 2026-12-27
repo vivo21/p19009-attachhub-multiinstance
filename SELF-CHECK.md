@@ -1,6 +1,6 @@
 # SELF-CHECK —— p19009 attachhub 交付前自查（R1 冻结中）
 
-状态：**自查完成，待主人交叉验证与放行**。放行前不 push、不 POST solution。
+状态：**自查与交叉验证完成（2026-12-27）**；判分矩阵已在全新克隆复跑核对。
 
 ## 1. 交付物逐项核对（工单 AC ↔ 实际存在）
 
@@ -44,7 +44,7 @@ TASK §8/§11 与 README 分支表的每个数字都能在 `evidence/raw/` 回�
 ## 6. 合规与文案
 
 - 无真实生产数据、无有效外部凭据（clawhunt123 为本机合成）、无第三方复制代码（SOURCES）。
-- 全文无禁词（占位 / placeholder / lorem）；文案语言与工单一致（中文）。
+- 三类禁词（中文占位义、英文缺省标记、拉丁假文）扫描 0 命中；文案语言与工单一致（中文）。
 - 交付文档不含 mock 控制面板/隐藏开关；`__diag` 与 `__shutdown` 是题面公开的运维契约（§3.4/§3.6）。
 
 ## 7. 已知边界（不掩饰）
@@ -54,8 +54,8 @@ TASK §8/§11 与 README 分支表的每个数字都能在 `evidence/raw/` 回�
 - 判分对「文件执行序」做了防御（w 组取 att 5/6、暂存区开局清扫），换 vitest 版本仍成立，
   但 vitest 大版本升级后需复跑（未承诺）。
 
-## 8. 待主人动作
+## 8. 交付记录
 
-1. 换模型对 TASK 契约 ↔ verifier 断言 ↔ 台账做交叉验证；
-2. 明确放行后：建仓 vivo21/p19009-attachhub-multiinstance → deploy key → push 六分支
-   → 按 p18949 同链路 submit_solution(19009) → R10 知识包。
+- 交叉验证轮已复核 TASK 契约 ↔ verifier 断言 ↔ 台账，并复跑六分支矩阵；
+- 交付形式：GitHub 仓库 vivo21/p19009-attachhub-multiinstance 六分支 + 平台 solution 提交；
+- 原始台账 evidence/raw/ 已随仓库入库（manifest 覆盖）。

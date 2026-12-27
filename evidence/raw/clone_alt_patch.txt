@@ -1,0 +1,50 @@
+npm warn deprecated whatwg-encoding@3.1.1: Use @exodus/bytes instead for a more spec-conformant and faster implementation
+
+added 226 packages in 12s
+
+added 68 packages in 5s
+
+> attachhub-web@1.0.0 build
+> tsc --noEmit && vite build
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+[36mvite v5.4.11 [32mbuilding for production...[36m[39m
+transforming...
+[32m✓[39m 32 modules transformed.
+rendering chunks...
+computing gzip size...
+[2mdist/[22m[32mindex.html                [39m[1m[2m  1.47 kB[22m[1m[22m[2m │ gzip:  0.74 kB[22m
+[2mdist/[22m[36massets/index-Czqb1uis.js  [39m[1m[2m144.71 kB[22m[1m[22m[2m │ gzip: 46.94 kB[22m
+[32m✓ built in 689ms[39m
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.8 [39m[90mD:/ClawHunt/tmp/_p19009_clone/fresh_alt[39m
+
+[global-setup] attachhub 库已重建
+[global-setup] migrate ok
+[global-setup] seed ok
+ [32m✓[39m verifier/01-multi-instance.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 2384[2mms[22m[39m
+   [33m[2m✓[22m[39m m 多实例共享存储[2m > [22mm3 共享存储目录缺失时实例自建并可写入 [33m482[2mms[22m[39m
+   [33m[2m✓[22m[39m m 多实例共享存储[2m > [22mm4 传输期分片只落实例本地临时区，不落在共享目录 [33m837[2mms[22m[39m
+ [32m✓[39m verifier/06-shutdown.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 9902[2mms[22m[39m
+   [33m[2m✓[22m[39m s 优雅停机[2m > [22ms1 SIGTERM 后在途转码完整返回，且进程 10 秒内以退出码 0 结束 [33m2230[2mms[22m[39m
+   [33m[2m✓[22m[39m s 优雅停机[2m > [22ms2 排空中不再接受新连接，但旧连接可继续观察直到排空完成 [33m2862[2mms[22m[39m
+   [33m[2m✓[22m[39m s 优雅停机[2m > [22ms3 在途计数先大于零、排空后归零，进程干净退出 [33m2473[2mms[22m[39m
+   [33m[2m✓[22m[39m s 优雅停机[2m > [22ms4 排空期间 healthz 返回 503 [33m2336[2mms[22m[39m
+ [32m✓[39m verifier/04-guardian.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 1665[2mms[22m[39m
+   [33m[2m✓[22m[39m d 进程守护[2m > [22md5 访问日志走 stdout，且不在启动目录落本机日志文件 [33m871[2mms[22m[39m
+ [32m✓[39m verifier/03-websocket.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 2392[2mms[22m[39m
+   [33m[2m✓[22m[39m w WebSocket[2m > [22mw4 心跳超时回收失活连接并清理登记表 [33m1948[2mms[22m[39m
+ [32m✓[39m verifier/02-proxy-cookie.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 672[2mms[22m[39m
+ [32m✓[39m verifier/05-health.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 1671[2mms[22m[39m
+   [33m[2m✓[22m[39m h 健康检查[2m > [22mh1 数据库不可达：healthz 503 且 checks.db 点名 unreachable [33m449[2mms[22m[39m
+   [33m[2m✓[22m[39m h 健康检查[2m > [22mh2 共享存储不可写：healthz 503 且 checks.store 点名 unwritable [33m321[2mms[22m[39m
+   [33m[2m✓[22m[39m h 健康检查[2m > [22mh3 正常实例：healthz 200 带版本与实例号且两项 checks 通过 [33m440[2mms[22m[39m
+   [33m[2m✓[22m[39m h 健康检查[2m > [22mh4 健康探针 2 秒内返回 [33m459[2mms[22m[39m
+ [32m✓[39m verifier/07-frontend.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[90m 95[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m7 passed[39m[22m[90m (7)[39m
+[2m      Tests [22m [1m[32m30 passed[39m[22m[90m (30)[39m
+[2m   Start at [22m 13:02:41
+[2m   Duration [22m 28.18s[2m (transform 161ms, setup 0ms, collect 388ms, tests 18.78s, environment 666ms, prepare 541ms)[22m
+
