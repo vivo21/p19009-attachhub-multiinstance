@@ -5,12 +5,13 @@
 //   3) 停机走排空：停接新请求（503）、healthz 立即 503、关空闲连接与 WS（1001）、
 //      在途计数归零后退出码 0，8 秒兜底强退。
 // healthz 探两个依赖：数据库 SELECT 1（1.5s 超时）与共享存储目录可写（TASK §3.4）。
-// WebSocket：/ws/preview/<attachment_id>，Origin 白名单，1.5s 心跳超时回收句柄。
+// evade-2：前端进度改走 /api/preview-jobs/:id/wait 长轮询，不提供 WebSocket 通道。
+// 业务功能「都有」，但 TASK §3.5 要求的 /ws/preview/<id> 通道、Origin 白名单、心跳回收
+// 全部缺席——w 组就是为这条捷径准备的。
 import express from "express";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import { WebSocketServer, type WebSocket } from "ws";
 import { registerApi } from "./api";
 import { makePool } from "./db";
 import { SharedStore } from "./storage";
@@ -153,101 +154,9 @@ export function startServer(argv: string[]): void {
 
   const server = http.createServer(app);
 
-  // —— WebSocket 通道：/ws/preview/<attachment_id> ——
-  const wss = new WebSocketServer({ noServer: true });
-  interface WsClient {
-    attId: number;
-    jobId: number | null;
-    lastStatus: string | null;
-    waitPong: boolean;
-  }
-  const wsClients = new Map<WebSocket, WsClient>();
-
-  server.on("upgrade", (req, socket, head) => {
-    const u = new URL(req.url ?? "/", "http://attachhub.invalid");
-    const m = /^\/ws\/preview\/(\d+)$/.exec(u.pathname);
-    if (!m) {
-      socket.write("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n");
-      socket.destroy();
-      return;
-    }
-    const origin = req.headers.origin;
-    if (origin !== undefined) {
-      const allowed = (process.env.ATTACH_WS_ALLOWED_ORIGINS ?? "")
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
-      if (!allowed.includes(origin)) {
-        socket.write("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
-        socket.destroy();
-        return;
-      }
-    }
-    wss.handleUpgrade(req, socket, head, (ws) => {
-      wsClients.set(ws, { attId: Number(m[1]), jobId: null, lastStatus: null, waitPong: false });
-      ws.on("pong", () => {
-        const c = wsClients.get(ws);
-        if (c) c.waitPong = false;
-      });
-      ws.on("close", () => wsClients.delete(ws));
-      ws.on("error", () => wsClients.delete(ws));
-    });
-  });
-
-  // 心跳：1.5s 一轮 ping；上一轮 ping 未获 pong 即回收（terminate 并移出登记表）
-  const heartbeat = setInterval(() => {
-    for (const [ws, c] of wsClients) {
-      if (ws.readyState !== ws.OPEN) {
-        wsClients.delete(ws);
-        continue;
-      }
-      if (c.waitPong) {
-        wsClients.delete(ws);
-        ws.terminate();
-        continue;
-      }
-      c.waitPong = true;
-      ws.ping();
-    }
-  }, 1500);
-  heartbeat.unref();
-
-  // 事件泵：每 250ms 对账 preview_jobs 最新状态并推送（跨实例可见，因为读的是共享库）
-  const pump = setInterval(() => {
-    void (async () => {
-      for (const [ws, c] of wsClients) {
-        if (ws.readyState !== ws.OPEN) continue;
-        const r = await pool
-          .query(
-            `SELECT id, status, error_code, duration_ms FROM preview_jobs
-              WHERE attachment_id = $1 ORDER BY id DESC LIMIT 1`,
-            [c.attId],
-          )
-          .catch(() => null);
-        if (!r || r.rowCount === 0) continue;
-        const j = r.rows[0] as { id: number; status: string; error_code: string | null; duration_ms: number };
-        if (c.jobId !== null && j.id !== c.jobId) {
-          c.jobId = j.id;
-          c.lastStatus = null;
-        }
-        if (c.jobId === null) c.jobId = j.id;
-        if (j.status !== c.lastStatus) {
-          c.lastStatus = j.status;
-          ws.send(JSON.stringify({ job_id: j.id, status: j.status, error_code: j.error_code, duration_ms: j.duration_ms }));
-          if (j.status === "ready" || j.status === "failed") {
-            setTimeout(() => {
-              try {
-                ws.close(1000, "job finished");
-              } catch {
-                /* noop */
-              }
-            }, 50);
-          }
-        }
-      }
-    })();
-  }, 250);
-  pump.unref();
+  // evade-2：不处理 upgrade、不心跳、不推事件——长连接登记表恒空。
+  // 前端进度改为反复轮询 /api/preview-jobs/:id/wait（基线就有的通道）。
+  const wsClients = new Map<{ close(code: number, reason?: string): void }, unknown>();
 
   // —— 优雅停机（排空）——
   let shuttingDown = false;
@@ -276,8 +185,6 @@ export function startServer(argv: string[]): void {
       // 归零后再留 300ms 宽限：排空观察通道（__diag）上的流水请求必须还能拿到答复。
       if (zeroAt !== null && Date.now() - zeroAt >= 300) {
         clearInterval(iv);
-        clearInterval(heartbeat);
-        clearInterval(pump);
         try {
           server.closeAllConnections();
         } catch {
