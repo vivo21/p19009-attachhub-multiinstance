@@ -1,0 +1,1092 @@
+diff --git a/deploy/attachhub.service b/deploy/attachhub.service
+index 751da43..43541c6 100644
+--- a/deploy/attachhub.service
++++ b/deploy/attachhub.service
+@@ -1,19 +1,25 @@
+-# attachhub systemd 单元 —— 基线版（现场事故版本）。
+-# 三处问题（TASK.md §3.5 守护契约）：
+-#   1) Restart=always + RestartSec=0：启动即崩的配置错误会零间隔无限重启；
+-#   2) ExecStart 直接起服务，没有「先迁移后监听」；
+-#   3) 没有 StartLimit* 熔断，重启循环无上限。
++# attachhub systemd 单元 —— alt 参考解（守护契约见 TASK.md §3.5）。
++# 要点：只在失败时重启、重启有间隔、有 StartLimit 熔断防重启风暴；
++# ExecStart 走入口脚本，保证「先迁移后监听」在每次拉起时都成立。
+ [Unit]
+-Description=attachhub attachment preview app
++Description=attachhub attachment preview app (alt-ref)
+ After=network-online.target
++StartLimitIntervalSec=60
++StartLimitBurst=4
+ 
+ [Service]
+-ExecStart=/usr/bin/node /srv/attachhub/server.js
++Type=simple
++User=attachhub
++Group=attachhub
++WorkingDirectory=/srv/attachhub
+ EnvironmentFile=/etc/attachhub/env
+-Restart=always
+-RestartSec=0
++ExecStart=/bin/bash /srv/attachhub/deploy/entrypoint.sh
++Restart=on-failure
++RestartSec=3
++# 日志只进 journal：进程写本机日志文件会在多实例/容器场景各自为政
+ StandardOutput=journal
+ StandardError=journal
++SyslogIdentifier=attachhub
+ 
+ [Install]
+ WantedBy=multi-user.target
+diff --git a/deploy/entrypoint.sh b/deploy/entrypoint.sh
+index ad716a4..e158481 100644
+--- a/deploy/entrypoint.sh
++++ b/deploy/entrypoint.sh
+@@ -1,14 +1,9 @@
+ #!/usr/bin/env bash
+-# attachhub 容器/裸机入口 —— 基线版。
+-# 迁移用 --force 全量重放（无应用账），首次能跑，第二次同库重跑必然在
+-# CREATE TABLE 处失败退出（TASK.md §3.5「先迁移后监听且幂等」的反例）。
+-set -uo pipefail
++# attachhub 容器/裸机入口 —— alt 参考解。
++# 迁移走默认幂等模式（migrate.js 有 schema_migrations 应用账，重复执行是 skip）；
++# 顺序固定「先迁移后监听」，任何一步失败都非零退出，交给 systemd 熔断计数。
++set -euo pipefail
+ cd "$(dirname "$0")/.."
+ 
+-if [ "${1:-}" = "--migrate-only" ]; then
+-  node scripts/migrate.js --force
+-  exit $?
+-fi
+-
+-node scripts/migrate.js --force
++node scripts/migrate.js
+ exec node server.js --port "${ATTACH_PORT:-8154}"
+diff --git a/deploy/nginx.conf b/deploy/nginx.conf
+index 7e1c291..355597c 100644
+--- a/deploy/nginx.conf
++++ b/deploy/nginx.conf
+@@ -1,28 +1,44 @@
+-# attachhub 反代基线配置（现场事故版本）。两处失配（TASK.md §2 症状 3/4）：
+-#   1) 没有任何 X-Forwarded-Proto：应用无法得知用户侧是 https；
+-#   2) /ws/ 没有 Upgrade/Connection 透传：WebSocket 握手到不了应用。
++# attachhub 反代配置 —— alt 参考解（与 scripts/proxy.mjs 语义一致）。
++# 修复基线两处失配（TASK.md §2 症状 3/4）：
++#   1) map + 常量双保险地设置 X-Forwarded-Proto=$scheme；Host 用 $http_host（保留端口）；
++#   2) /ws/ 透传 Upgrade/Connection（用 $connection 变量：普通请求 keep-alive、升级请求 upgrade）。
++map $http_upgrade $conn_upgrade {
++    default upgrade;
++    ''      close;
++}
++
+ upstream attachhub_up {
+-    server 127.0.0.1:8154;
+-    server 127.0.0.1:8155;
++    least_conn;
++    server 127.0.0.1:8154 max_fails=3 fail_timeout=10s;
++    server 127.0.0.1:8155 max_fails=3 fail_timeout=10s;
+ }
+ 
+ server {
+-    listen 80;
++    listen 443 ssl;
+     server_name portal.attachhub.test;
+ 
+     location /api/ {
+         proxy_pass http://attachhub_up;
+-        proxy_set_header Host $host;
++        proxy_set_header Host $http_host;
++        proxy_set_header X-Forwarded-Proto $scheme;
++        proxy_set_header X-Forwarded-Host $host;
++        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+     }
+ 
+     location /ws/ {
+         proxy_pass http://attachhub_up;
+-        proxy_set_header Host $host;
+-        # Upgrade/Connection 透传缺失：握手必失败
+-        proxy_read_timeout 60s;
++        proxy_http_version 1.1;
++        proxy_set_header Upgrade $http_upgrade;
++        proxy_set_header Connection $conn_upgrade;
++        proxy_set_header Host $http_host;
++        proxy_set_header X-Forwarded-Proto $scheme;
++        proxy_read_timeout 3600s;
++        proxy_send_timeout 3600s;
+     }
+ 
+     location / {
+         proxy_pass http://attachhub_up;
++        proxy_set_header Host $http_host;
++        proxy_set_header X-Forwarded-Proto $scheme;
+     }
+ }
+diff --git a/scripts/proxy.mjs b/scripts/proxy.mjs
+index 4717a6e..5486b8f 100644
+--- a/scripts/proxy.mjs
++++ b/scripts/proxy.mjs
+@@ -1,11 +1,12 @@
+-// 本机反代（判分与联调用，语义对应 deploy/nginx.conf）。基线版三处失配：
+-//   1) 从不设置 X-Forwarded-Proto（应用侧拿不到 https）；
+-//   2) 转发时 Host 改写成上游地址（应用拼出的绝对链接不是用户看到的域名）；
+-//   3) 没有 upgrade 处理，WebSocket 握手过不来。
++// 本机反代（判分与联调用，语义对应 deploy/nginx.conf）—— alt 版。
++// 与 solution-ref 的差异：不代理静态资源（缓存语义完全交给实例自己声明），
++// 转发采用「全量头 + 剔 hop-by-hop」的黑名单策略（nginx 默认行为），
++// upgrade 走原始报文隧道而不是逐头白名单。
+ import http from "node:http";
+-import httpProxyReq from "node:http";
++import net from "node:net";
+ 
+ const PORT = Number(process.env.ATTACH_PROXY_PORT ?? 8200);
++const SCHEME = String(process.env.ATTACH_PROXY_SCHEME ?? "http");
+ const UPSTREAMS = String(process.env.ATTACH_UPSTREAMS ?? "127.0.0.1:8154,127.0.0.1:8155")
+   .split(",")
+   .map((s) => {
+@@ -13,43 +14,72 @@ const UPSTREAMS = String(process.env.ATTACH_UPSTREAMS ?? "127.0.0.1:8154,127.0.0
+     return { host, port: Number(port) };
+   });
+ 
+-let rr = 0;
+-function pick() {
+-  const u = UPSTREAMS[rr % UPSTREAMS.length];
+-  rr += 1;
+-  return u;
+-}
++let cursor = 0;
++const nextUpstream = () => UPSTREAMS[(cursor = (cursor + 1) % UPSTREAMS.length)];
+ 
+-const HOP_BY_HOP = new Set(["connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade"]);
++// 逐跳头不转发；其余原样带上（含 cookie、sec-websocket-*、origin），再补转发线索
++const DROP_REQ_HEADERS = new Set(["connection", "proxy-connection", "keep-alive", "te", "trailer", "transfer-encoding"]);
+ 
+-const server = http.createServer((req, res) => {
+-  const up = pick();
+-  const headers = {};
++function forwardedHeaders(req, forUpgrade) {
++  const out = {};
+   for (const [k, v] of Object.entries(req.headers)) {
+-    if (HOP_BY_HOP.has(k.toLowerCase())) continue;
+-    if (Array.isArray(v)) headers[k] = v;
+-    else if (v !== undefined) headers[k] = v;
++    if (DROP_REQ_HEADERS.has(k.toLowerCase())) continue;
++    if (v !== undefined) out[k] = v;
++  }
++  // Host 保持用户侧视角、XFP/XFH 补齐 https 与原始域名（基线的失配 1/2 在此修复）
++  out["x-forwarded-proto"] = SCHEME;
++  out["x-forwarded-host"] = req.headers.host ?? `127.0.0.1:${PORT}`;
++  out["x-forwarded-for"] = req.socket.remoteAddress ?? "127.0.0.1";
++  if (forUpgrade) {
++    out["upgrade"] = req.headers.upgrade ?? "websocket";
++    out["connection"] = "Upgrade";
+   }
+-  headers["host"] = `${up.host}:${up.port}`; // 失配 2：改写 Host
+-  const proxyReq = httpProxyReq.request(
+-    { host: up.host, port: up.port, method: req.method, path: req.url, headers, agent: false },
++  return out;
++}
++
++const server = http.createServer((req, res) => {
++  const up = nextUpstream();
++  const proxyReq = http.request(
++    { host: up.host, port: up.port, method: req.method, path: req.url, headers: forwardedHeaders(req, false), agent: false },
+     (upRes) => {
+-      const outHeaders = {};
+-      for (const [k, v] of Object.entries(upRes.headers)) {
+-        if (HOP_BY_HOP.has(k.toLowerCase())) continue;
+-        outHeaders[k] = v;
+-      }
+-      res.writeHead(upRes.statusCode ?? 502, outHeaders);
++      res.writeHead(upRes.statusCode ?? 502, upRes.headers);
+       upRes.pipe(res);
+     },
+   );
+   proxyReq.on("error", () => {
++    if (res.headersSent) return res.destroy();
+     res.statusCode = 502;
+-    res.end(JSON.stringify({ error: { code: "UPSTREAM_DOWN", message: "上游不可达" } }));
++    res.setHeader("content-type", "application/json");
++    res.end(JSON.stringify({ error: { code: "UPSTREAM_DOWN", message: "no reachable upstream" } }));
+   });
+   req.pipe(proxyReq);
+ });
+ 
++// WebSocket/其它 upgrade：把客户端报文原样重放到上游，再双向泵字节。
++// 握手关键字段（sec-websocket-key/version 等）随「全量头」自然透传，不需要逐头白名单。
++server.on("upgrade", (req, clientSocket, head) => {
++  const up = nextUpstream();
++  const upSocket = net.connect(up.port, up.host, () => {
++    const headers = forwardedHeaders(req, true);
++    const lines = [`${req.method} ${req.url} HTTP/1.1`];
++    for (const [k, v] of Object.entries(headers)) {
++      for (const one of Array.isArray(v) ? v : [v]) lines.push(`${k}: ${one}`);
++    }
++    upSocket.write(lines.join("\r\n") + "\r\n\r\n");
++    if (head.length > 0) upSocket.write(head);
++    clientSocket.pipe(upSocket);
++    upSocket.pipe(clientSocket);
++  });
++  const bye = () => {
++    clientSocket.destroy();
++    upSocket.destroy();
++  };
++  upSocket.on("error", bye);
++  clientSocket.on("error", bye);
++  clientSocket.on("close", () => upSocket.destroy());
++  upSocket.on("close", () => clientSocket.destroy());
++});
++
+ server.listen(PORT, "127.0.0.1", () => {
+-  console.log(`attachhub proxy on 127.0.0.1:${PORT} -> ${UPSTREAMS.map((u) => `${u.host}:${u.port}`).join(", ")}`);
++  console.log(`attachhub proxy(alt) on 127.0.0.1:${PORT} scheme=${SCHEME} -> ${UPSTREAMS.map((u) => `${u.host}:${u.port}`).join(", ")}`);
+ });
+diff --git a/src/api.ts b/src/api.ts
+index fbe6aab..bb37cf6 100644
+--- a/src/api.ts
++++ b/src/api.ts
+@@ -1,20 +1,29 @@
+-// 业务路由 —— 基线实现（单进程视角）。
+-// 接口契约见 TASK.md §3.3；本文件与 main.ts / storage.ts 是分支差异文件。
++// 业务路由 —— 参考解之二（alt）。与 solution-ref 的差异：不依赖 express 的 trust proxy，
++// 绝对链接直接按 X-Forwarded-* 头族手工构造；会话 Cookie 恒定带 Secure/SameSite。
++// 接口契约（状态码/JSON 形态）见 TASK.md §3.3，与 solution-ref 必须语义一致。
+ import crypto from "node:crypto";
+ import { Express, Request, Response } from "express";
+ import type pg from "pg";
+-import { LocalDiskStore } from "./storage";
++import { SharedBlobStore } from "./storage";
+ 
+ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+ 
+ export interface ApiDeps {
+   pool: pg.Pool;
+-  store: LocalDiskStore;
++  store: SharedBlobStore;
++}
++
++/** 反代后的协议与对外 Host 只在 X-Forwarded-* 里（§2 症状 3）；直连时退回本机视角。 */
++function publicOrigin(req: Request): string {
++  const xfp = String(req.headers["x-forwarded-proto"] ?? "").split(",")[0].trim();
++  const xfh = String(req.headers["x-forwarded-host"] ?? "").trim();
++  const proto = xfp || "http";
++  const host = xfh || req.headers.host || "127.0.0.1";
++  return `${proto}://${host}`;
+ }
+ 
+-/** 基线用 req.protocol + Host 拼绝对链接：反代后的 https 与原始域名都拿不到（§2 症状 3）。 */
+ function linkFor(req: Request, p: string): string {
+-  return `${req.protocol}://${req.get("host") ?? "127.0.0.1"}${p}`;
++  return `${publicOrigin(req)}${p}`;
+ }
+ 
+ function parseCookies(req: Request): Record<string, string> {
+@@ -30,6 +39,11 @@ function err(res: Response, status: number, code: string, message: string): void
+   res.status(status).json({ error: { code, message } });
+ }
+ 
++function positiveInt(raw: unknown): number | null {
++  const n = Number(raw);
++  return Number.isInteger(n) && n > 0 ? n : null;
++}
++
+ export function registerApi(app: Express, deps: ApiDeps): void {
+   const { pool, store } = deps;
+ 
+@@ -39,8 +53,8 @@ export function registerApi(app: Express, deps: ApiDeps): void {
+     if (t.rowCount === 0) return err(res, 404, "UNKNOWN_TENANT", `租户不存在：${code}`);
+     const sid = crypto.randomBytes(16).toString("hex");
+     await pool.query("INSERT INTO sessions (sid, tenant_id) VALUES ($1, $2)", [sid, t.rows[0].id]);
+-    // 基线 Cookie 只带 HttpOnly：Secure 与 SameSite 均缺失（§2 症状 3）
+-    res.setHeader("Set-Cookie", `attachhub_sid=${sid}; Path=/; HttpOnly`);
++    // 站点只在 TLS 终结的反代后暴露；Cookie 三件套恒定下发，不依赖请求侧线索
++    res.setHeader("Set-Cookie", `attachhub_sid=${sid}; Path=/; HttpOnly; Secure; SameSite=Lax`);
+     res.json({ tenant: t.rows[0].code });
+   });
+ 
+@@ -56,10 +70,8 @@ export function registerApi(app: Express, deps: ApiDeps): void {
+   });
+ 
+   app.get("/api/attachments", async (req, res) => {
+-    const ticketId = Number(req.query.ticket_id);
+-    if (!Number.isInteger(ticketId) || ticketId <= 0) {
+-      return err(res, 422, "BAD_QUERY", "ticket_id 必须是正整数");
+-    }
++    const ticketId = positiveInt(req.query.ticket_id);
++    if (ticketId === null) return err(res, 422, "BAD_QUERY", "ticket_id 必须是正整数");
+     const r = await pool.query(
+       `SELECT id, filename, size_bytes, sha256, uploaded_at FROM attachments
+         WHERE ticket_id = $1 AND deleted_at IS NULL ORDER BY id`,
+@@ -78,10 +90,12 @@ export function registerApi(app: Express, deps: ApiDeps): void {
+   });
+ 
+   app.get("/api/attachments/:id", async (req, res) => {
++    const id = positiveInt(req.params.id);
++    if (id === null) return err(res, 422, "BAD_QUERY", "id 必须是正整数");
+     const r = await pool.query(
+       `SELECT id, filename, size_bytes, sha256, uploaded_at FROM attachments
+         WHERE id = $1 AND deleted_at IS NULL`,
+-      [Number(req.params.id)],
++      [id],
+     );
+     if (r.rowCount === 0) return err(res, 404, "NOT_FOUND", "附件不存在或已删除");
+     const row = r.rows[0];
+@@ -96,9 +110,11 @@ export function registerApi(app: Express, deps: ApiDeps): void {
+   });
+ 
+   app.get("/api/attachments/:id/download", async (req, res) => {
++    const id = positiveInt(req.params.id);
++    if (id === null) return err(res, 422, "BAD_QUERY", "id 必须是正整数");
+     const r = await pool.query(
+       "SELECT id, filename, sha256, store_key FROM attachments WHERE id = $1 AND deleted_at IS NULL",
+-      [Number(req.params.id)],
++      [id],
+     );
+     if (r.rowCount === 0) return err(res, 404, "NOT_FOUND", "附件不存在或已删除");
+     const row = r.rows[0];
+@@ -110,9 +126,9 @@ export function registerApi(app: Express, deps: ApiDeps): void {
+   });
+ 
+   app.post("/api/attachments/upload", async (req, res) => {
+-    const ticketId = Number(req.query.ticket_id);
++    const ticketId = positiveInt(req.query.ticket_id);
+     const filename = String(req.query.filename ?? "").trim();
+-    if (!Number.isInteger(ticketId) || ticketId <= 0 || !filename) {
++    if (ticketId === null || !filename) {
+       return err(res, 422, "BAD_QUERY", "ticket_id 与 filename 必填");
+     }
+     const tk = await pool.query("SELECT id, tenant_id FROM tickets WHERE id = $1", [ticketId]);
+@@ -138,23 +154,26 @@ export function registerApi(app: Express, deps: ApiDeps): void {
+   });
+ 
+   app.delete("/api/attachments/:id", async (req, res) => {
++    const id = positiveInt(req.params.id);
++    if (id === null) return err(res, 422, "BAD_QUERY", "id 必须是正整数");
+     const r = await pool.query(
+       "SELECT id, store_key FROM attachments WHERE id = $1 AND deleted_at IS NULL",
+-      [Number(req.params.id)],
++      [id],
+     );
+     if (r.rowCount === 0) return err(res, 404, "NOT_FOUND", "附件不存在或已删除");
+     await pool.query("UPDATE attachments SET deleted_at = now() WHERE id = $1", [r.rows[0].id]);
+-    await store.removeRow(r.rows[0]); // 只删本机文件（§2 症状 2）
++    await store.removeRow(r.rows[0]); // 引用计数归零才物理清除（§2 症状 2 的反面）
+     res.json({ ok: true });
+   });
+ 
+-  // 转码耗时来自 seed 落库的 slow_ms（内容头 AH1 slow:<ms> 的落库形态）；普通附件 400ms。
+-  // 同步转码：请求内完成，停机排空语义直接作用在该请求上（TASK.md §3.6）。
++  // 转码耗时来自 seed 落库的 slow_ms；同步转码让排空语义直接作用在该请求上（TASK §3.6）。
+   app.post("/api/attachments/:id/preview", async (req, res) => {
++    const id = positiveInt(req.params.id);
++    if (id === null) return err(res, 422, "BAD_QUERY", "id 必须是正整数");
+     const variant = String(req.body?.variant ?? "pdf");
+     const r = await pool.query(
+       "SELECT id, sha256, store_key, slow_ms FROM attachments WHERE id = $1 AND deleted_at IS NULL",
+-      [Number(req.params.id)],
++      [id],
+     );
+     if (r.rowCount === 0) return err(res, 404, "NOT_FOUND", "附件不存在或已删除");
+     const job = await pool.query(
+@@ -172,8 +191,7 @@ export function registerApi(app: Express, deps: ApiDeps): void {
+       return res.status(409).json({ job_id: jobId, status: "failed", error_code: "STORE_MISS" });
+     }
+     const declared = Number(r.rows[0].slow_ms ?? 0);
+-    const ms = declared > 0 ? Math.min(Math.max(declared, 50), 30000) : 400;
+-    await sleep(ms);
++    await sleep(declared > 0 ? Math.min(Math.max(declared, 50), 30000) : 400);
+     const dur = Date.now() - t0;
+     await pool.query(
+       `UPDATE preview_jobs SET status = 'ready', duration_ms = $2, render_count = 1, finished_at = now() WHERE id = $1`,
+@@ -206,17 +224,16 @@ export function registerApi(app: Express, deps: ApiDeps): void {
+     res.end(Buffer.from(`PREVIEW:${r.rows[0].sha256}:pdf`, "utf8"));
+   });
+ 
+-  // 前端进度走长轮询（没有 WebSocket 通道，§2 症状 4）
++  // 兼容旧前端的长轮询通道；WebSocket 之外的第二条进度路（TASK §3.5 允许并存）
+   app.get("/api/preview-jobs/:id/wait", async (req, res) => {
+     const jobId = Number(req.params.id);
+-    const budget = Math.min(Number(req.query.ms ?? 3000), 10000);
+-    const deadline = Date.now() + budget;
++    const deadline = Date.now() + Math.min(Number(req.query.ms ?? 3000), 10000);
+     for (;;) {
+       const r = await pool.query("SELECT id, status, error_code, duration_ms FROM preview_jobs WHERE id = $1", [jobId]);
+       if (r.rowCount === 0) return err(res, 404, "NOT_FOUND", "任务不存在");
+       if (r.rows[0].status === "ready" || r.rows[0].status === "failed") return res.json(r.rows[0]);
+       if (Date.now() > deadline) return res.json({ ...r.rows[0], status: "rendering" });
+-      await sleep(100);
++      await sleep(120);
+     }
+   });
+ }
+diff --git a/src/main.ts b/src/main.ts
+index 6d048f7..618cd10 100644
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -1,71 +1,267 @@
+-// 进程装配 —— 基线实现：单进程视角的启动路径。
+-// 三个部署层缺陷就在本文件里：
+-//   1) 不校验必填环境变量，全部走「就近缺省」（换机器/换实例时静默错位）；
+-//   2) 监听失败 500ms 一轮无限重试（守护视角的「重启循环」）；
+-//   3) 停机钩子直接 process.exit，不排空在途请求。
+-// healthz 只看进程活着，不探依赖（§2 症状 5）。
++// 进程装配 —— 参考解之二（alt）。与 solution-ref 的差异：不启用 trust proxy，转发头族由
++// api 层手工解析；排空用 setTimeout 链 + 请求序号表而不是 interval+计数器；WS 登记表按
++// 会话对象组织。停机/diag/healthz 的对外语义是判分契约，两解必须一致（TASK §3.4/§3.6）。
+ import express from "express";
+ import fs from "node:fs";
+ import http from "node:http";
+ import path from "node:path";
++import { WebSocketServer, type WebSocket } from "ws";
+ import { registerApi } from "./api";
+ import { makePool } from "./db";
+-import { LocalDiskStore } from "./storage";
++import { SharedBlobStore } from "./storage";
++
++const REQUIRED_ENV = ["ATTACH_STORE_DIR", "ATTACH_INSTANCE_ID"] as const;
++const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, "..", "package.json"), "utf8")) as { version: string };
++
++function die(msg: string): never {
++  console.error(msg);
++  process.exit(1);
++}
+ 
+ export function startServer(argv: string[]): void {
+-  const portIdx = argv.indexOf("--port");
+-  const port = portIdx >= 0 ? Number(argv[portIdx + 1]) : Number(process.env.ATTACH_PORT ?? 8154);
++  const missing = REQUIRED_ENV.filter((k) => !process.env[k]);
++  if (missing.length > 0) die(`missing required env: ${missing.join(", ")}`); // 静默取缺省是事故源头
+ 
+-  const pool = makePool("attachhub");
+-  const store = new LocalDiskStore();
+-  store.ensure();
++  const pIdx = argv.indexOf("--port");
++  const port = pIdx >= 0 ? Number(argv[pIdx + 1]) : Number(process.env.ATTACH_PORT ?? 8154);
++  if (!Number.isInteger(port) || port <= 0) die(`invalid port: ${argv[pIdx + 1] ?? process.env.ATTACH_PORT}`);
++
++  const pool = makePool(`attachhub-alt-${process.env.ATTACH_INSTANCE_ID}`);
++  const store = new SharedBlobStore(pool);
++  try {
++    store.ensure();
++  } catch (e) {
++    // 挂载点不可用不拦启动：healthz 会把 unwritable 点名（h2 场景），启动日志也留痕
++    console.error(`store dir not usable (${String(process.env.ATTACH_STORE_DIR)}): ${(e as Error).message}`);
++  }
+ 
+   const app = express();
+   app.use(express.json({ limit: "1mb" }));
+ 
+-  // 访问日志：stdout + 启动目录下 logs/access.log
+-  const logDir = path.join(process.cwd(), "logs");
+-  fs.mkdirSync(logDir, { recursive: true });
++  // 在途台账：reqId → 起始时刻。排空判定看 size；diag 通道既不拒绝也不计数（否则永远不归零）。
++  const inflight = new Map<number, number>();
++  let seq = 0;
++  let draining = false;
++
+   app.use((req, res, next) => {
+-    res.on("finish", () => {
+-      const line = `${new Date().toISOString()} ${req.method} ${req.originalUrl} ${res.statusCode}`;
+-      console.log(line);
+-      fs.appendFileSync(path.join(logDir, "access.log"), line + "\n");
+-    });
++    const diag = req.path.startsWith("/api/__diag");
++    if (draining && !diag) {
++      res.setHeader("Retry-After", "5");
++      res.status(503).json({ error: { code: "DRAINING", message: "instance is draining" } });
++      return;
++    }
++    if (diag) return next();
++    const id = ++seq;
++    inflight.set(id, Date.now());
++    const release = () => inflight.delete(id);
++    res.on("finish", release);
++    res.on("close", release);
++    res.on("finish", () => console.log(`${new Date().toISOString()} ${req.method} ${req.originalUrl} ${res.statusCode}`));
+     next();
+   });
+ 
+   registerApi(app, { pool, store });
+ 
+-  app.get("/healthz", (_req, res) => {
+-    res.json({ ok: true });
++  app.get("/healthz", async (_req, res) => {
++    let db: "up" | "unreachable" = "up";
++    try {
++      await Promise.race([
++        pool.query("SELECT 1"),
++        new Promise<never>((_r, rej) => setTimeout(() => rej(new Error("t")), 1200)),
++      ]);
++    } catch {
++      db = "unreachable";
++    }
++    const st = await store.healthProbe();
++    const ok = db === "up" && st === "writable";
++    res.status(ok ? 200 : 503).json({
++      ok,
++      version: `attachhub@${pkg.version}`,
++      instance: String(process.env.ATTACH_INSTANCE_ID),
++      checks: { db, store: st },
++    });
+   });
+ 
+-  // 前端静态 + SPA 回退（回退连 /api/* 未命中也吞成首页，见 §2 症状 3）
+-  const webDist = path.join(process.cwd(), "web", "dist");
+-  app.use(express.static(webDist));
+-  app.use((req, res) => {
++  app.get("/api/__diag/store", (_req, res) => {
++    res.json({ store_dir: String(process.env.ATTACH_STORE_DIR), chunk_dir: store.chunkDir });
++  });
++  app.get("/api/__diag/inflight", (_req, res) => {
++    res.json({ n: inflight.size, draining });
++  });
++  app.get("/api/__diag/ws", (_req, res) => {
++    res.json({ clients: wsSessions.size });
++  });
++  // 停机触发器必须注册在 /api 兜底 404 之前（Express 按注册序匹配）。
++  // Windows 子进程收不到可捕获 SIGTERM，本触发器与 SIGTERM 共用同一条排空路径（TASK §4）。
++  app.post("/api/__shutdown", (_req, res) => {
++    res.json({ ok: true, inflight: inflight.size });
++    beginShutdown("api-trigger");
++  });
++
++  // /api 未命中回 JSON 404，不能被 SPA 回退吞成首页（TASK §3.3）
++  app.use("/api", (_req, res) => {
++    res.status(404).json({ error: { code: "NOT_FOUND", message: "no such endpoint" } });
++  });
++
++  const webDist = path.resolve(__dirname, "..", "web", "dist");
++  app.use(
++    express.static(webDist, {
++      setHeaders: (res, file) => {
++        if (file.includes(`${path.sep}assets${path.sep}`)) res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
++        else if (file.endsWith("index.html")) res.setHeader("Cache-Control", "no-cache");
++      },
++    }),
++  );
++  app.use((_req, res) => {
+     const index = path.join(webDist, "index.html");
+-    if (fs.existsSync(index)) res.type("html").send(fs.readFileSync(index));
+-    else res.status(503).type("html").send("<!doctype html><h1>web dist missing</h1>");
++    if (!fs.existsSync(index)) return res.status(503).type("html").send("<!doctype html><h1>web dist missing</h1>");
++    res.setHeader("Cache-Control", "no-cache");
++    res.type("html").send(fs.readFileSync(index));
+   });
+ 
+   const server = http.createServer(app);
+-  // 端口占用不报错退出，而是每 500ms 重试一次：在 systemd 视角就是永远起不来的循环
+-  server.on("error", (e) => {
+-    console.error(`listen error: ${e.message}; retrying in 500ms`);
+-    setTimeout(() => server.listen(port, "127.0.0.1"), 500);
++
++  // —— WebSocket：/ws/preview/<attachment_id>，Origin 白名单，1s 心跳 ping ——
++  const wss = new WebSocketServer({ noServer: true });
++  interface WsSession {
++    attId: number;
++    jobId: number | null;
++    lastStatus: string | null;
++    awaitingPong: boolean;
++  }
++  const wsSessions = new Map<WebSocket, WsSession>();
++
++  server.on("upgrade", (req, socket, head) => {
++    const m = /^\/ws\/preview\/(\d+)$/.exec(new URL(req.url ?? "/", "http://invalid").pathname);
++    if (!m) {
++      socket.write("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n");
++      socket.destroy();
++      return;
++    }
++    const origin = req.headers.origin;
++    if (origin !== undefined) {
++      const allow = (process.env.ATTACH_WS_ALLOWED_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
++      if (!allow.includes(origin)) {
++        socket.write("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
++        socket.destroy();
++        return;
++      }
++    }
++    wss.handleUpgrade(req, socket, head, (ws) => {
++      const sess: WsSession = { attId: Number(m[1]), jobId: null, lastStatus: null, awaitingPong: false };
++      wsSessions.set(ws, sess);
++      ws.on("pong", () => (sess.awaitingPong = false));
++      ws.on("close", () => wsSessions.delete(ws));
++      ws.on("error", () => wsSessions.delete(ws));
++    });
+   });
+-  server.listen(port, "127.0.0.1");
+-  console.log(`attachhub listening on 127.0.0.1:${port} cwd=${process.cwd()}`);
+ 
+-  // 停机触发器（判分与运维入口）：先回 200，随后硬退。
+-  // Windows 无法向子进程投递可捕获 SIGTERM，本触发器与 SIGTERM 走同一条路径（TASK.md §4）。
+-  app.post("/api/__shutdown", (_req, res) => {
+-    res.json({ ok: true });
++  // 上一拍 ping 未回 pong 即判定失活：terminate 并除名（w4 的回收语义）
++  const heartbeat = setInterval(() => {
++    for (const [ws, s] of wsSessions) {
++      if (ws.readyState !== ws.OPEN) {
++        wsSessions.delete(ws);
++      } else if (s.awaitingPong) {
++        wsSessions.delete(ws);
++        ws.terminate();
++      } else {
++        s.awaitingPong = true;
++        ws.ping();
++      }
++    }
++  }, 1000);
++  heartbeat.unref();
++
++  // 事件泵：读共享库对账任务状态（跨实例可见性来自共享 DB，不靠进程内广播）
++  const pump = setInterval(() => {
++    void (async () => {
++      for (const [ws, s] of wsSessions) {
++        if (ws.readyState !== ws.OPEN) continue;
++        const r = await pool
++          .query(
++            `SELECT id, status, error_code, duration_ms FROM preview_jobs
++              WHERE attachment_id = $1 ORDER BY id DESC LIMIT 1`,
++            [s.attId],
++          )
++          .catch(() => null);
++        if (!r || r.rowCount === 0) continue;
++        const j = r.rows[0] as { id: number; status: string; error_code: string | null; duration_ms: number };
++        if (s.jobId !== null && j.id !== s.jobId) {
++          s.jobId = j.id;
++          s.lastStatus = null;
++        }
++        if (s.jobId === null) s.jobId = j.id;
++        if (j.status !== s.lastStatus) {
++          s.lastStatus = j.status;
++          ws.send(JSON.stringify({ job_id: j.id, status: j.status, error_code: j.error_code, duration_ms: j.duration_ms }));
++          if (j.status === "ready" || j.status === "failed") {
++            setTimeout(() => {
++              try {
++                ws.close(1000, "preview finished");
++              } catch {
++                /* noop */
++              }
++            }, 80);
++          }
++        }
++      }
++    })();
++  }, 300);
++  pump.unref();
++
++  // —— 排空停机：停监听 → 拒新非 diag 请求 → 旧请求跑完 → 宽限 350ms → 退出码 0 ——
++  let shuttingDown = false;
++  function beginShutdown(signal: string): void {
++    if (shuttingDown) return;
++    shuttingDown = true;
++    draining = true;
++    console.log(`draining (${signal}); inflight=${inflight.size}`);
++    // 只关监听套接字：Node≥18.2 顺带收空闲 keep-alive，在途请求所在连接保留到响应完成。
++    // 不调 closeIdleConnections/closeAllConnections——会掐断排空观察通道（TASK §3.6）。
+     server.close();
+-    setTimeout(() => process.exit(0), 30);
++    for (const ws of wsSessions.keys()) {
++      try {
++        ws.close(1001, "server shutting down");
++      } catch {
++        /* noop */
++      }
++    }
++    wsSessions.clear();
++    const deadline = Date.now() + 8000;
++    let zeroAt: number | null = null;
++    const tick = () => {
++      if (inflight.size === 0 && zeroAt === null) zeroAt = Date.now();
++      if (zeroAt !== null && Date.now() - zeroAt >= 350) {
++        clearInterval(heartbeat);
++        clearInterval(pump);
++        try {
++          server.closeAllConnections();
++        } catch {
++          /* noop */
++        }
++        process.exit(0);
++      }
++      if (Date.now() > deadline) {
++        console.error(`drain window exceeded with inflight=${inflight.size}`);
++        try {
++          server.closeAllConnections();
++        } catch {
++          /* noop */
++        }
++        process.exit(1);
++      }
++      setTimeout(tick, 40).unref();
++    };
++    setTimeout(tick, 40).unref();
++  }
++  process.on("SIGTERM", () => beginShutdown("SIGTERM"));
++  process.on("SIGINT", () => beginShutdown("SIGINT"));
++
++  server.on("error", (e: NodeJS.ErrnoException) => {
++    // 端口占用点名退出，交给 Restart=on-failure 的守护；不做进程内重试循环
++    die(`listen failed: ${e.code ?? e.message} on 127.0.0.1:${port}`);
++  });
++  server.listen(port, "127.0.0.1", () => {
++    console.log(`attachhub listening on 127.0.0.1:${port} instance=${process.env.ATTACH_INSTANCE_ID} store=${process.env.ATTACH_STORE_DIR}`);
+   });
+-  process.on("SIGTERM", () => process.exit(0));
+-  process.on("SIGINT", () => process.exit(0));
+ }
+diff --git a/src/storage.ts b/src/storage.ts
+index bedb85f..37d32e7 100644
+--- a/src/storage.ts
++++ b/src/storage.ts
+@@ -1,77 +1,115 @@
+-// 附件字节存储 —— 基线实现：进程启动目录下的 uploads/ 本地盘。
+-// 单进程直跑没问题；两实例部署时每台各写各的目录，跨实例读必然缺失（TASK.md §2 症状表）。
+-// 存储接口（head/existsRow/open/removeRow）是六分支共同的内部契约，见 TASK.md §3.1。
++// 附件字节存储 —— 参考解之二（alt）：共享挂载点上的内容寻址 blob。
++// 与 solution-ref 的差异在装配方式：暂存命名用随机 id、落位走「直改名 + EXDEV 降级直拷」、
++// 引用计数用 EXISTS 语义；存储布局 blobs/<sha256>.bin 与 store_key 形态是判分契约（m3/m5/m6
++// 直接按 store_key 拼共享目录路径），两套正确解只能在此收敛（TASK.md §10 偏差记录）。
+ import crypto from "node:crypto";
+ import fs from "node:fs";
+ import path from "node:path";
+ import { Readable } from "node:stream";
++import type pg from "pg";
+ 
+ export interface StoredRow {
+   store_key: string;
+ }
+ 
+-export class LocalDiskStore {
+-  readonly root = path.join(process.cwd(), "uploads");
++export interface SaveResult {
++  sha256: string;
++  size: number;
++  store_key: string;
++}
++
++const MAX_BYTES = 20 * 1024 * 1024;
++
++export class SharedBlobStore {
++  readonly root: string;
++  // 传输期分片只能落在实例本地（共享盘上的半截文件会互相踩踏、也污染 m4 的枚举断言）
++  readonly chunkDir: string;
++
++  constructor(private pool: pg.Pool) {
++    this.root = String(process.env.ATTACH_STORE_DIR);
++    this.chunkDir = path.join(osSafeTmp(), "ah-upload-staging", String(process.env.ATTACH_INSTANCE_ID ?? "solo"));
++  }
+ 
++  /** 启动时确保共享挂载点与本地暂存区都在；挂载缺失时抛错由装配层点名。 */
+   ensure(): void {
+-    fs.mkdirSync(this.root, { recursive: true });
++    fs.mkdirSync(path.join(this.root, "blobs"), { recursive: true });
++    fs.mkdirSync(this.chunkDir, { recursive: true });
++    const probe = path.join(this.root, `probe-${process.pid}.chk`);
++    fs.writeFileSync(probe, "x");
++    fs.rmSync(probe, { force: true });
+   }
+ 
+-  private localPath(keyOrName: string): string {
+-    return path.join(this.root, path.basename(keyOrName));
++  blobPath(storeKey: string): string {
++    return path.join(this.root, storeKey);
+   }
+ 
+-  /** 把请求体流直接写进 uploads/<filename>；同名文件会被覆盖（§2 症状 1）。 */
+-  save(filename: string, source: Readable): Promise<{ sha256: string; size: number; store_key: string }> {
+-    this.ensure();
+-    const target = this.localPath(filename);
++  save(filename: string, source: Readable): Promise<SaveResult> {
++    void filename; // 内容寻址后文件名不再参与存储路径——同名覆盖因此结构性消失（§2 症状 1）
++    const staging = path.join(this.chunkDir, `${crypto.randomUUID()}.part`);
+     return new Promise((resolve, reject) => {
+-      const out = fs.createWriteStream(target);
++      const out = fs.createWriteStream(staging);
++      const hash = crypto.createHash("sha256");
+       let size = 0;
+       let settled = false;
+-      const hash = crypto.createHash("sha256");
++      const fail = (e: unknown) => {
++        if (settled) return;
++        settled = true;
++        out.destroy();
++        fs.rmSync(staging, { force: true });
++        reject(e);
++      };
+       source.on("data", (chunk: Buffer) => {
+         if (settled) return;
+         size += chunk.length;
+-        if (size > 20 * 1024 * 1024) {
+-          settled = true;
+-          source.destroy();
+-          out.destroy();
+-          fs.rmSync(target, { force: true });
+-          const err: Error & { code?: string } = new Error("upload too large");
+-          err.code = "TOO_LARGE";
+-          reject(err);
++        if (size > MAX_BYTES) {
++          const e: Error & { code?: string } = new Error("upload too large");
++          e.code = "TOO_LARGE";
++          fail(e);
+           return;
+         }
+         hash.update(chunk);
+-        out.write(chunk);
++        if (!out.write(chunk)) source.pause();
+       });
+-      source.on("error", (e) => {
+-        if (!settled) {
+-          settled = true;
+-          reject(e);
++      out.on("drain", () => source.resume());
++      // 请求体读完必须主动 end 写流：'close' 只在 end 之后才会来，忘调用上传就永远挂起
++      source.on("end", () => out.end());
++      source.on("error", fail);
++      out.on("error", fail);
++      out.on("close", () => {
++        if (settled) return;
++        if (!fs.existsSync(staging)) {
++          const e: Error & { code?: string } = new Error("staging vanished");
++          e.code = "STAGING_GONE";
++          fail(e);
++          return;
+         }
+-      });
+-      out.on("error", (e) => {
+-        if (!settled) {
+-          settled = true;
+-          reject(e);
++        const sha256 = hash.digest("hex");
++        const storeKey = `blobs/${sha256}.bin`;
++        const target = this.blobPath(storeKey);
++        // 先落共享盘再写库：改名原子；跨设备挂载（NFS/容器卷）退化为直拷 + 清暂存
++        try {
++          fs.mkdirSync(path.dirname(target), { recursive: true });
++          try {
++            fs.renameSync(staging, target);
++          } catch (e) {
++            if ((e as NodeJS.ErrnoException).code !== "EXDEV") throw e;
++            fs.copyFileSync(staging, target);
++            fs.rmSync(staging, { force: true });
++          }
++        } catch (e) {
++          fail(e);
++          return;
+         }
+-      });
+-      out.on("finish", () => {
+-        if (settled) return;
+         settled = true;
+-        const name = path.basename(target);
+-        resolve({ sha256: hash.digest("hex"), size, store_key: name });
++        resolve({ sha256, size, store_key: storeKey });
+       });
+     });
+   }
+ 
+-  /** 读文件头部若干字节（转码样本用内容头声明耗时）。文件不在时抛 ENOENT。 */
+   async head(row: StoredRow, n: number): Promise<string> {
+-    const fd = await fs.promises.open(this.localPath(row.store_key), "r");
++    const buf = Buffer.alloc(n);
++    const fd = await fs.promises.open(this.blobPath(row.store_key), "r");
+     try {
+-      const buf = Buffer.alloc(n);
+       const { bytesRead } = await fd.read(buf, 0, n, 0);
+       return buf.subarray(0, bytesRead).toString("utf8");
+     } finally {
+@@ -80,15 +118,36 @@ export class LocalDiskStore {
+   }
+ 
+   existsRow(row: StoredRow): Promise<boolean> {
+-    return Promise.resolve(fs.existsSync(this.localPath(row.store_key)));
++    return Promise.resolve(fs.existsSync(this.blobPath(row.store_key)));
+   }
+ 
+   open(row: StoredRow): fs.ReadStream {
+-    return fs.createReadStream(this.localPath(row.store_key));
++    return fs.createReadStream(this.blobPath(row.store_key));
+   }
+ 
+-  /** 删除只清本机文件；其它实例磁盘上的副本不受影响（§2 症状 2）。 */
++  /** 调用方已把该行软删；共享介质上的字节只有在全库再无引用时才物理清除。 */
+   async removeRow(row: StoredRow): Promise<void> {
+-    fs.rmSync(this.localPath(row.store_key), { force: true });
++    const r = await this.pool.query(
++      "SELECT EXISTS (SELECT 1 FROM attachments WHERE store_key = $1 AND deleted_at IS NULL) AS referenced",
++      [row.store_key],
++    );
++    if (r.rows[0]?.referenced === true) return; // 去重共享的字节仍被别的附件引用
++    fs.rmSync(this.blobPath(row.store_key), { force: true });
+   }
++
++  /** 健康检查用：共享挂载点必须能写能删，只读挂载/权限错位都在这里现形。 */
++  async healthProbe(): Promise<"writable" | "unwritable"> {
++    try {
++      const p = path.join(this.root, `.health-${process.pid}-${Date.now()}.tmp`);
++      await fs.promises.writeFile(p, "1");
++      await fs.promises.rm(p, { force: true });
++      return "writable";
++    } catch {
++      return "unwritable";
++    }
++  }
++}
++
++function osSafeTmp(): string {
++  return process.env.TMPDIR || process.env.TEMP || process.env.TMP || require("node:os").tmpdir();
+ }
+diff --git a/web/src/AttachmentsPage.tsx b/web/src/AttachmentsPage.tsx
+index 483dfca..37f6add 100644
+--- a/web/src/AttachmentsPage.tsx
++++ b/web/src/AttachmentsPage.tsx
+@@ -1,6 +1,7 @@
+-// 附件预览页 —— 基线实现。上传走 XHR（自带进度），预览进度走长轮询。
+-// 预览失败只落一行文案，没有重试入口（TASK.md §3.7 前端契约的缺口）。
+-import { useEffect, useRef, useState } from "react";
++// 附件预览页 —— alt 参考解。与 solution 版结构不同：上传与预览各用一个状态机 reducer，
++// 预览失败态内联「重试」按钮（TASK.md §3.7 前端契约）。testid 与 f 组判分一一对应。
++import { useEffect, useReducer, useState } from "react";
++import type { ChangeEvent } from "react";
+ 
+ interface AttRow {
+   id: number;
+@@ -8,45 +9,62 @@ interface AttRow {
+   size_bytes: number;
+ }
+ 
++type UploadPhase = { kind: "idle" } | { kind: "sending"; pct: number } | { kind: "done" };
++
++type PreviewPhase =
++  | { kind: "idle" }
++  | { kind: "rendering" }
++  | { kind: "ready" }
++  | { kind: "failed"; attempt: number };
++
++function uploadReducer(prev: UploadPhase, action: { type: "start" } | { type: "progress"; pct: number } | { type: "done" } | { type: "reset" }): UploadPhase {
++  switch (action.type) {
++    case "start":
++      return { kind: "sending", pct: 0 };
++    case "progress":
++      return prev.kind === "sending" ? { kind: "sending", pct: action.pct } : prev;
++    case "done":
++      return { kind: "done" };
++    default:
++      return { kind: "idle" };
++  }
++}
++
+ export function AttachmentsPage({ apiBase = "" }: { apiBase?: string }) {
+   const [items, setItems] = useState<AttRow[]>([]);
+-  const [uploadPct, setUploadPct] = useState<number | null>(null);
+-  const [uploadDone, setUploadDone] = useState(false);
+-  const [previewStatus, setPreviewStatus] = useState<"idle" | "rendering" | "ready" | "failed">("idle");
+-  const fileRef = useRef<HTMLInputElement>(null);
++  const [upload, dispatchUpload] = useReducer(uploadReducer, { kind: "idle" });
++  const [preview, setPreview] = useState<PreviewPhase>({ kind: "idle" });
+ 
+-  useEffect(() => {
++  const loadList = () => {
+     fetch(`${apiBase}/api/attachments?ticket_id=1`)
+       .then((r) => r.json())
+       .then((d: { items?: AttRow[] }) => setItems(d.items ?? []))
+       .catch(() => setItems([]));
+-  }, [apiBase]);
++  };
++
++  useEffect(loadList, [apiBase]);
+ 
+-  const onPick = (file: File | undefined) => {
++  const onUploadPick = (e: ChangeEvent<HTMLInputElement>) => {
++    const file = e.target.files?.[0];
+     if (!file) return;
+-    setUploadPct(0);
+-    setUploadDone(false);
++    dispatchUpload({ type: "start" });
+     const xhr = new XMLHttpRequest();
+     xhr.open("POST", `${apiBase}/api/attachments/upload?ticket_id=1&filename=${encodeURIComponent(file.name)}`);
+-    xhr.upload.onprogress = (e) => {
+-      if (e.lengthComputable) setUploadPct(Math.round((e.loaded / e.total) * 100));
++    xhr.upload.onprogress = (ev) => {
++      if (ev.lengthComputable) dispatchUpload({ type: "progress", pct: Math.round((ev.loaded / ev.total) * 100) });
+     };
+     xhr.onload = () => {
+-      setUploadPct(100);
+-      setUploadDone(true);
+-      fetch(`${apiBase}/api/attachments?ticket_id=1`)
+-        .then((r) => r.json())
+-        .then((d: { items?: AttRow[] }) => setItems(d.items ?? []))
+-        .catch(() => undefined);
++      dispatchUpload({ type: "done" });
++      loadList();
+     };
+-    xhr.onerror = () => setUploadPct(null);
++    xhr.onerror = () => dispatchUpload({ type: "reset" });
+     xhr.send(file);
+   };
+ 
+   const onPreview = () => {
+     const target = items[0];
+     if (!target) return;
+-    setPreviewStatus("rendering");
++    setPreview({ kind: "rendering" });
+     fetch(`${apiBase}/api/attachments/${target.id}/preview`, {
+       method: "POST",
+       headers: { "content-type": "application/json" },
+@@ -54,40 +72,41 @@ export function AttachmentsPage({ apiBase = "" }: { apiBase?: string }) {
+     })
+       .then(async (r) => {
+         const d = (await r.json()) as { status?: string };
+-        setPreviewStatus(r.ok && d.status === "ready" ? "ready" : "failed");
++        setPreview(r.ok && d.status === "ready" ? { kind: "ready" } : { kind: "failed", attempt: (preview.kind === "failed" ? preview.attempt : 0) + 1 });
+       })
+-      .catch(() => setPreviewStatus("failed"));
++      .catch(() => setPreview({ kind: "failed", attempt: (preview.kind === "failed" ? preview.attempt : 0) + 1 }));
+   };
+ 
+   return (
+     <div className="att-page">
+       <h1>工单 AH-AC-1000 附件</h1>
+-      <input ref={fileRef} data-testid="upload-file" type="file" onChange={(e) => onPick(e.target.files?.[0])} />
+-      {uploadPct !== null && !uploadDone && (
+-        <div
+-          data-testid="upload-progress"
+-          role="progressbar"
+-          aria-valuemin={0}
+-          aria-valuemax={100}
+-          aria-valuenow={uploadPct}
+-        >
+-          上传中 {uploadPct}%
++      <input data-testid="upload-file" type="file" onChange={onUploadPick} />
++      {upload.kind === "sending" && (
++        <div data-testid="upload-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={upload.pct}>
++          已发送 {upload.pct}%
+         </div>
+       )}
+-      {uploadDone && <div data-testid="upload-done">上传完成</div>}
+-      <div data-testid="att-list">
++      {upload.kind === "done" && <div data-testid="upload-done">上传完成</div>}
++      <ul data-testid="att-list">
+         {items.map((it) => (
+-          <div key={it.id} data-testid="att-item">
++          <li key={it.id} data-testid="att-item">
+             {it.filename} · {it.size_bytes} 字节
+-          </div>
++          </li>
+         ))}
+-      </div>
++      </ul>
+       <button data-testid="preview-btn" onClick={onPreview}>
+         预览
+       </button>
+-      {previewStatus === "rendering" && <div data-testid="preview-status">转码中</div>}
+-      {previewStatus === "ready" && <div data-testid="preview-status">预览就绪</div>}
+-      {previewStatus === "failed" && <div data-testid="preview-error">预览失败</div>}
++      {preview.kind === "rendering" && <div data-testid="preview-status">转码中</div>}
++      {preview.kind === "ready" && <div data-testid="preview-status">预览就绪</div>}
++      {preview.kind === "failed" && (
++        <div data-testid="preview-error">
++          预览失败（第 {preview.attempt} 次）。共享存储与转码队列是跨实例的，重试会落到任意实例。
++          <button data-testid="preview-retry" onClick={onPreview}>
++            重试
++          </button>
++        </div>
++      )}
+     </div>
+   );
+ }
