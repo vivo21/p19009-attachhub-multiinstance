@@ -1,0 +1,594 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.8 [39m[90mD:/ClawHunt/tmp/_p19009_clone/fresh_baseline[39m
+
+[global-setup] attachhub 库已重建
+[global-setup] migrate ok
+[global-setup] seed ok
+ [31m❯[39m verifier/01-multi-instance.test.ts [2m([22m[2m6 tests[22m[2m | [22m[31m6 failed[39m[2m)[22m[33m 92318[2mms[22m[39m
+[31m   [31m×[31m m 多实例共享存储[2m > [22mm1 A 实例上传的字节 B 实例可读到且 sha256 一致[33m 30028[2mms[22m[31m[39m
+[31m     → client-timeout[39m
+[31m   [31m×[31m m 多实例共享存储[2m > [22mm2 不同租户同名附件互不覆盖[33m 30012[2mms[22m[31m[39m
+[31m     → client-timeout[39m
+[31m   [31m×[31m m 多实例共享存储[2m > [22mm3 共享存储目录缺失时实例自建并可写入[33m 30417[2mms[22m[31m[39m
+[31m     → client-timeout[39m
+[31m   [31m×[31m m 多实例共享存储[2m > [22mm4 传输期分片只落实例本地临时区，不落在共享目录[33m 835[2mms[22m[31m[39m
+[31m     → 必须提供 /api/__diag/store 存储自省端点: expected 503 to be 200 // Object.is equality[39m
+[31m   [31m×[31m m 多实例共享存储[2m > [22mm5 删除后两实例均 404 且共享介质上的字节被清掉[90m 132[2mms[22m[31m[39m
+[31m     → 删除后共享介质上的孤立字节必须物理清除（引用计数为 0）: expected true to be false // Object.is equality[39m
+[31m   [31m×[31m m 多实例共享存储[2m > [22mm6 介质缺片时下载 404 STORE_MISS、预览 409，恢复后 200[90m 178[2mms[22m[31m[39m
+[31m     → 字节恢复后下载必须回到 200: expected 404 to be 200 // Object.is equality[39m
+ [31m❯[39m verifier/06-shutdown.test.ts [2m([22m[2m4 tests[22m[2m | [22m[31m4 failed[39m[2m)[22m[33m 2866[2mms[22m[39m
+[31m   [31m×[31m s 优雅停机[2m > [22ms1 SIGTERM 后在途转码完整返回，且进程 10 秒内以退出码 0 结束[33m 728[2mms[22m[31m[39m
+[31m     → 停机触发端点必须可达并应答: expected 503 to be 200 // Object.is equality[39m
+[31m   [31m×[31m s 优雅停机[2m > [22ms2 排空中不再接受新连接，但旧连接可继续观察直到排空完成[33m 1092[2mms[22m[31m[39m
+[31m     → 排空开始后新 TCP 连接必须被拒绝: expected null to be 'ECONNREFUSED' // Object.is equality[39m
+[31m   [31m×[31m s 优雅停机[2m > [22ms3 在途计数先大于零、排空后归零，进程干净退出[33m 473[2mms[22m[31m[39m
+[31m     → 必须提供 /api/__diag/inflight 在途计数端点: expected 503 to be 200 // Object.is equality[39m
+[31m   [31m×[31m s 优雅停机[2m > [22ms4 排空期间 healthz 返回 503[33m 573[2mms[22m[31m[39m
+[31m     → expected 409 to be 200 // Object.is equality[39m
+ [31m❯[39m verifier/04-guardian.test.ts [2m([22m[2m5 tests[22m[2m | [22m[31m5 failed[39m[2m)[22m[33m 15161[2mms[22m[39m
+[31m   [31m×[31m d 进程守护[2m > [22md1 单元文件 Restart=on-failure、RestartSec 非零、有 StartLimit 熔断、走入口脚本[90m 13[2mms[22m[31m[39m
+[31m     → 必须 Restart=on-failure: expected false to be true // Object.is equality[39m
+[31m   [31m×[31m d 进程守护[2m > [22md2 迁移默认模式幂等，入口脚本先迁移后监听且不重放[90m 270[2mms[22m[31m[39m
+[31m     → 入口不得用 --force 重放迁移: expected true to be false // Object.is equality[39m
+[31m   [31m×[31m d 进程守护[2m > [22md3 端口被占：明确报 EADDRINUSE 并非零退出，不做重试循环[33m 8036[2mms[22m[31m[39m
+[31m     → 端口被占时进程必须退出，不得无限重试: expected null not to be null[39m
+[31m   [31m×[31m d 进程守护[2m > [22md4 缺必填环境变量：点名缺失变量并非零退出[33m 6025[2mms[22m[31m[39m
+[31m     → 缺必填环境变量必须退出而不是静默取缺省: expected null not to be null[39m
+[31m   [31m×[31m d 进程守护[2m > [22md5 访问日志走 stdout，且不在启动目录落本机日志文件[33m 817[2mms[22m[31m[39m
+[31m     → 不得在启动目录写日志文件：C:\Users\Hzj\AppData\Local\Temp\ah-cwd-cVmqA0\logs\access.log: expected true to be false // Object.is equality[39m
+ [31m❯[39m verifier/03-websocket.test.ts [2m([22m[2m4 tests[22m[2m | [22m[31m4 failed[39m[2m)[22m[33m 340[2mms[22m[39m
+[31m   [31m×[31m w WebSocket[2m > [22mw1 实例直连 Upgrade 握手返回 101[90m 15[2mms[22m[31m[39m
+[31m     → Unexpected server response: 503[39m
+[31m   [31m×[31m w WebSocket[2m > [22mw2 反代透传 Upgrade 与 Connection 头后握手仍为 101[90m 10[2mms[22m[31m[39m
+[31m     → Unexpected server response: 503[39m
+[31m   [31m×[31m w WebSocket[2m > [22mw3 非白名单 Origin 的握手必须 403[90m 9[2mms[22m[31m[39m
+[31m     → 非白名单 Origin 应 403，实际状态行：HTTP/1.1 503 Service Unavailable: expected 503 to be 403 // Object.is equality[39m
+[31m   [31m×[31m w WebSocket[2m > [22mw4 心跳超时回收失活连接并清理登记表[90m 2[2mms[22m[31m[39m
+[31m     → Unexpected server response: 503[39m
+ [31m❯[39m verifier/02-proxy-cookie.test.ts [2m([22m[2m5 tests[22m[2m | [22m[31m5 failed[39m[2m)[22m[33m 678[2mms[22m[39m
+[31m   [31m×[31m r 反代与 Cookie[2m > [22mr1 X-Forwarded-Proto=https 时接口拼出的绝对链接是 https 且域名是用户侧 Host[90m 176[2mms[22m[31m[39m
+[31m     → download_url 应为反代侧 https 链接，实际：http://127.0.0.1:8154/api/attachments/1/download: expected false to be true // Object.is equality[39m
+[31m   [31m×[31m r 反代与 Cookie[2m > [22mr2 会话 Cookie 必须带 Secure 与 SameSite=Lax（外加 HttpOnly）[90m 59[2mms[22m[31m[39m
+[31m     → Cookie 缺 Secure：反代 TLS 终结下会话会走明文: expected 'attachhub_sid=1b40b1d721aa657c4e3901f…' to contain 'Secure'[39m
+[31m   [31m×[31m r 反代与 Cookie[2m > [22mr3 /api 未命中路径必须回 JSON 404，不被 SPA 回退吞成首页[90m 6[2mms[22m[31m[39m
+[31m     → expected 503 to be 404 // Object.is equality[39m
+[31m   [31m×[31m r 反代与 Cookie[2m > [22mr4 SPA 深链刷新返回 200 首页 HTML[90m 6[2mms[22m[31m[39m
+[31m     → 深链刷新应 200 回首页，实际 503: expected 503 to be 200 // Object.is equality[39m
+[31m   [31m×[31m r 反代与 Cookie[2m > [22mr5 静态资源缓存语义：/assets/* 一年 immutable，index 为 no-cache[90m 6[2mms[22m[31m[39m
+[31m     → expected 503 to be 200 // Object.is equality[39m
+ [31m❯[39m verifier/05-health.test.ts [2m([22m[2m4 tests[22m[2m | [22m[31m3 failed[39m[2m)[22m[33m 1126[2mms[22m[39m
+[31m   [31m×[31m h 健康检查[2m > [22mh1 数据库不可达：healthz 503 且 checks.db 点名 unreachable[90m 289[2mms[22m[31m[39m
+[31m     → 库不可达时 healthz 必须 503: expected 200 to be 503 // Object.is equality[39m
+[31m   [31m×[31m h 健康检查[2m > [22mh2 共享存储不可写：healthz 503 且 checks.store 点名 unwritable[90m 274[2mms[22m[31m[39m
+[31m     → 存储不可写时 healthz 必须 503: expected 200 to be 503 // Object.is equality[39m
+[31m   [31m×[31m h 健康检查[2m > [22mh3 正常实例：healthz 200 带版本与实例号且两项 checks 通过[90m 277[2mms[22m[31m[39m
+[31m     → version 必须形如 attachhub@<semver>: expected '' to match /^attachhub@\d+\.\d+\.\d+$/[39m
+ [31m❯[39m verifier/07-frontend.test.tsx [2m([22m[2m2 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[90m 87[2mms[22m[39m
+[31m   [31m×[31m f 前端契约[2m > [22mf2 预览失败给出重试入口，点击后重新发起预览请求[90m 27[2mms[22m[31m[39m
+[31m     → Unable to find an element by: [data-testid="preview-retry"]
+
+Ignored nodes: comments, script, style
+[36m<body>[31m
+  [36m<div>[31m
+    [36m<div[31m
+      [33mclass[31m=[32m"att-page"[31m
+    [36m>[31m
+      [36m<h1>[31m
+        [0m工单 AH-AC-1000 附件[0m
+      [36m</h1>[31m
+      [36m<input[31m
+        [33mdata-testid[31m=[32m"upload-file"[31m
+        [33mtype[31m=[32m"file"[31m
+      [36m/>[31m
+      [36m<div[31m
+        [33mdata-testid[31m=[32m"att-list"[31m
+      [36m>[31m
+        [36m<div[31m
+          [33mdata-testid[31m=[32m"att-item"[31m
+        [36m>[31m
+          [0ma.pdf[0m
+          [0m · [0m
+          [0m42[0m
+          [0m 字节[0m
+        [36m</div>[31m
+      [36m</div>[31m
+      [36m<button[31m
+        [33mdata-testid[31m=[32m"preview-btn"[31m
+      [36m>[31m
+        [0m预览[0m
+      [36m</button>[31m
+      [36m<div[31m
+        [33mdata-testid[31m=[32m"preview-error"[31m
+      [36m>[31m
+        [0m预览失败[0m
+      [36m</div>[31m
+    [36m</div>[31m
+  [36m</div>[31m
+[36m</body>[31m[39m
+
+[31m⎯⎯⎯⎯⎯⎯[1m[7m Failed Tests 28 [27m[22m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/01-multi-instance.test.ts[2m > [22mm 多实例共享存储[2m > [22mm1 A 实例上传的字节 B 实例可读到且 sha256 一致
+[31m[1m[7m FAIL [27m[22m[39m verifier/01-multi-instance.test.ts[2m > [22mm 多实例共享存储[2m > [22mm2 不同租户同名附件互不覆盖
+[31m[1m[7m FAIL [27m[22m[39m verifier/01-multi-instance.test.ts[2m > [22mm 多实例共享存储[2m > [22mm3 共享存储目录缺失时实例自建并可写入
+[31m[1mError[22m: client-timeout[39m
+[36m [2m❯[22m ClientRequest.<anonymous> verifier/harness.ts:[2m101:49[22m[39m
+    [90m 99| [39m    )[33m;[39m
+    [90m100| [39m    req[33m.[39m[34mon[39m([32m"error"[39m[33m,[39m reject)[33m;[39m
+    [90m101| [39m    req[33m.[39m[34msetTimeout[39m(timeoutMs[33m,[39m () [33m=>[39m req[33m.[39m[34mdestroy[39m([35mnew[39m [33mError[39m([32m"client-time[39m…
+    [90m   | [39m                                                [31m^[39m
+    [90m102| [39m    [35mif[39m (body) req[33m.[39m[34mwrite[39m(body)[33m;[39m
+    [90m103| [39m    req[33m.[39m[34mend[39m()[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/28]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/01-multi-instance.test.ts[2m > [22mm 多实例共享存储[2m > [22mm4 传输期分片只落实例本地临时区，不落在共享目录
+[31m[1mAssertionError[22m: 必须提供 /api/__diag/store 存储自省端点: expected 503 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 503[39m
+
+[36m [2m❯[22m verifier/01-multi-instance.test.ts:[2m90:58[22m[39m
+    [90m 88| [39m
+    [90m 89| [39m    [35mconst[39m diag [33m=[39m [35mawait[39m [33mH[39m[33m.[39m[34mrawRequest[39m([32m`[39m[36m${[39mpair[33m.[39ma[33m.[39mbaseUrl[36m}[39m[32m/api/__diag/stor[39m…
+    [90m 90| [39m    [34mexpect[39m(diag[33m.[39mstatus[33m,[39m [32m"必须提供 /api/__diag/store 存储自省端点"[39m)[33m.[39m[34mtoB[39m…
+    [90m   | [39m                                                         [31m^[39m
+    [90m 91| [39m    [34mexpect[39m([35mtypeof[39m diag[33m.[39mjson[33m?.[39mstore_dir)[33m.[39m[34mtoBe[39m([32m"string"[39m)[33m;[39m
+    [90m 92| [39m    [34mexpect[39m([35mtypeof[39m diag[33m.[39mjson[33m?.[39mchunk_dir)[33m.[39m[34mtoBe[39m([32m"string"[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/28]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/01-multi-instance.test.ts[2m > [22mm 多实例共享存储[2m > [22mm5 删除后两实例均 404 且共享介质上的字节被清掉
+[31m[1mAssertionError[22m: 删除后共享介质上的孤立字节必须物理清除（引用计数为 0）: expected true to be false // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- false[39m
+[31m+ true[39m
+
+[36m [2m❯[22m verifier/01-multi-instance.test.ts:[2m127:67[22m[39m
+    [90m125| [39m        [34mexpect[39m(dl[33m.[39mjson[33m?.[39merror[33m?.[39mcode)[33m.[39m[34mtoBe[39m([32m"NOT_FOUND"[39m)[33m;[39m
+    [90m126| [39m      }
+    [90m127| [39m      [34mexpect[39m(fs[33m.[39m[34mexistsSync[39m(blob)[33m,[39m [32m"删除后共享介质上的孤立字节必须物理[39m…
+    [90m   | [39m                                                                  [31m^[39m
+    [90m128| [39m    } [35mfinally[39m {
+    [90m129| [39m      [35mawait[39m client[33m.[39m[34mend[39m()[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/28]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/01-multi-instance.test.ts[2m > [22mm 多实例共享存储[2m > [22mm6 介质缺片时下载 404 STORE_MISS、预览 409，恢复后 200
+[31m[1mAssertionError[22m: 字节恢复后下载必须回到 200: expected 404 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 404[39m
+
+[36m [2m❯[22m verifier/01-multi-instance.test.ts:[2m160:45[22m[39m
+    [90m158| [39m      fs[33m.[39m[34mrenameSync[39m([32m`[39m[36m${[39mblob[36m}[39m[32m.away`[39m[33m,[39m blob)[33m;[39m
+    [90m159| [39m      [35mconst[39m dl2 [33m=[39m [35mawait[39m [33mH[39m[33m.[39m[34mrawRequest[39m([32m`[39m[36m${[39mpair[33m.[39ma[33m.[39mbaseUrl[36m}[39m[32m/api/attachment[39m…
+    [90m160| [39m      [34mexpect[39m(dl2[33m.[39mstatus[33m,[39m [32m"字节恢复后下载必须回到 200"[39m)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                                            [31m^[39m
+    [90m161| [39m      fs[33m.[39m[34mrmSync[39m(backup[33m,[39m { force[33m:[39m [35mtrue[39m })[33m;[39m
+    [90m162| [39m    } [35mfinally[39m {
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/28]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/02-proxy-cookie.test.ts[2m > [22mr 反代与 Cookie[2m > [22mr1 X-Forwarded-Proto=https 时接口拼出的绝对链接是 https 且域名是用户侧 Host
+[31m[1mAssertionError[22m: download_url 应为反代侧 https 链接，实际：http://127.0.0.1:8154/api/attachments/1/download: expected false to be true // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- true[39m
+[31m+ false[39m
+
+[36m [2m❯[22m verifier/02-proxy-cookie.test.ts:[2m24:107[22m[39m
+    [90m 22| [39m    [34mexpect[39m(meta[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m 23| [39m    [35mconst[39m url[33m:[39m string [33m=[39m [33mString[39m(meta[33m.[39mjson[33m?.[39mdownload_url [33m??[39m [32m""[39m)[33m;[39m
+    [90m 24| [39m    [34mexpect[39m(url[33m.[39m[34mstartsWith[39m([32m`https://127.0.0.1:[39m[36m${[39m[33mH[39m[33m.[39m[33mPORT_PROXY[39m[36m}[39m[32m/`[39m)[33m,[39m [32m`down[39m…
+    [90m   | [39m                                                                                                          [31m^[39m
+    [90m 25| [39m  })[33m;[39m
+    [90m 26| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/28]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/02-proxy-cookie.test.ts[2m > [22mr 反代与 Cookie[2m > [22mr2 会话 Cookie 必须带 Secure 与 SameSite=Lax（外加 HttpOnly）
+[31m[1mAssertionError[22m: Cookie 缺 Secure：反代 TLS 终结下会话会走明文: expected 'attachhub_sid=1b40b1d721aa657c4e3901f…' to contain 'Secure'[39m
+
+Expected: [32m"Secure"[39m
+Received: [31m"attachhub_sid=1b40b1d721aa657c4e3901f9fcf9a1f0; Path=/; HttpOnly"[39m
+
+[36m [2m❯[22m verifier/02-proxy-cookie.test.ts:[2m36:53[22m[39m
+    [90m 34| [39m    [35mconst[39m raw [33m=[39m [33mArray[39m[33m.[39m[34misArray[39m(r[33m.[39mheaders[[32m"set-cookie"[39m]) [33m?[39m r[33m.[39mheaders[[32m"se[39m…
+    [90m 35| [39m    [34mexpect[39m(raw)[33m.[39m[34mtoContain[39m([32m"attachhub_sid="[39m)[33m;[39m
+    [90m 36| [39m    [34mexpect[39m(raw[33m,[39m [32m"Cookie 缺 Secure：反代 TLS 终结下会话会走明文"[39m)[33m.[39m[34mtoCon[39m…
+    [90m   | [39m                                                    [31m^[39m
+    [90m 37| [39m    [34mexpect[39m(raw[33m,[39m [32m"Cookie 缺 SameSite=Lax"[39m)[33m.[39m[34mtoContain[39m([32m"SameSite=Lax"[39m)[33m;[39m
+    [90m 38| [39m    [34mexpect[39m(raw)[33m.[39m[34mtoContain[39m([32m"HttpOnly"[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/28]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/02-proxy-cookie.test.ts[2m > [22mr 反代与 Cookie[2m > [22mr3 /api 未命中路径必须回 JSON 404，不被 SPA 回退吞成首页
+[31m[1mAssertionError[22m: expected 503 to be 404 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 404[39m
+[31m+ 503[39m
+
+[36m [2m❯[22m verifier/02-proxy-cookie.test.ts:[2m43:22[22m[39m
+    [90m 41| [39m  [34mit[39m([32m"r3 /api 未命中路径必须回 JSON 404，不被 SPA 回退吞成首页"[39m[33m,[39m [35masync[39m…
+    [90m 42| [39m    [35mconst[39m r [33m=[39m [35mawait[39m [33mH[39m[33m.[39m[34mrawRequest[39m([32m`[39m[36m${[39mpair[33m.[39mproxy[33m.[39mbaseUrl[36m}[39m[32m/api/definitely[39m…
+    [90m 43| [39m    [34mexpect[39m(r[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m404[39m)[33m;[39m
+    [90m   | [39m                     [31m^[39m
+    [90m 44| [39m    [34mexpect[39m([33mString[39m(r[33m.[39mheaders[[32m"content-type"[39m] [33m??[39m [32m""[39m)[33m,[39m [32m"content-type 应为[39m…
+    [90m 45| [39m    [34mexpect[39m(r[33m.[39mjson[33m?.[39merror[33m?.[39mcode)[33m.[39m[34mtoBe[39m([32m"NOT_FOUND"[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/28]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/02-proxy-cookie.test.ts[2m > [22mr 反代与 Cookie[2m > [22mr4 SPA 深链刷新返回 200 首页 HTML
+[31m[1mAssertionError[22m: 深链刷新应 200 回首页，实际 503: expected 503 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 503[39m
+
+[36m [2m❯[22m verifier/02-proxy-cookie.test.ts:[2m50:54[22m[39m
+    [90m 48| [39m  [34mit[39m([32m"r4 SPA 深链刷新返回 200 首页 HTML"[39m[33m,[39m [35masync[39m () [33m=>[39m {
+    [90m 49| [39m    [35mconst[39m r [33m=[39m [35mawait[39m [33mH[39m[33m.[39m[34mrawRequest[39m([32m`[39m[36m${[39mpair[33m.[39mproxy[33m.[39mbaseUrl[36m}[39m[32m/attachments/42[39m…
+    [90m 50| [39m    [34mexpect[39m(r[33m.[39mstatus[33m,[39m [32m"深链刷新应 200 回首页，实际 "[39m [33m+[39m r[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m2[39m…
+    [90m   | [39m                                                     [31m^[39m
+    [90m 51| [39m    [34mexpect[39m([33mString[39m(r[33m.[39mheaders[[32m"content-type"[39m] [33m??[39m [32m""[39m))[33m.[39m[34mtoContain[39m([32m"text/ht[39m…
+    [90m 52| [39m    [34mexpect[39m(r[33m.[39mtext)[33m.[39m[34mtoContain[39m([32m`id="root"`[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/28]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/02-proxy-cookie.test.ts[2m > [22mr 反代与 Cookie[2m > [22mr5 静态资源缓存语义：/assets/* 一年 immutable，index 为 no-cache
+[31m[1mAssertionError[22m: expected 503 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 503[39m
+
+[36m [2m❯[22m verifier/02-proxy-cookie.test.ts:[2m62:22[22m[39m
+    [90m 60| [39m
+    [90m 61| [39m    [35mconst[39m r [33m=[39m [35mawait[39m [33mH[39m[33m.[39m[34mrawRequest[39m([32m`[39m[36m${[39mpair[33m.[39mproxy[33m.[39mbaseUrl[36m}[39m[32m/assets/[39m[36m${[39masset…
+    [90m 62| [39m    [34mexpect[39m(r[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                     [31m^[39m
+    [90m 63| [39m    [34mexpect[39m(r[33m.[39mbody[33m.[39m[34mequals[39m(bytes)[33m,[39m [32m"反代层静态字节应与构建产物逐字节一致[39m…
+    [90m 64| [39m    [34mexpect[39m([33mString[39m(r[33m.[39mheaders[[32m"cache-control"[39m] [33m??[39m [32m""[39m)[33m,[39m [32m"assets 必须带一[39m…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/28]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/03-websocket.test.ts[2m > [22mw WebSocket[2m > [22mw1 实例直连 Upgrade 握手返回 101
+[31m[1m[7m FAIL [27m[22m[39m verifier/03-websocket.test.ts[2m > [22mw WebSocket[2m > [22mw2 反代透传 Upgrade 与 Connection 头后握手仍为 101
+[31m[1m[7m FAIL [27m[22m[39m verifier/03-websocket.test.ts[2m > [22mw WebSocket[2m > [22mw4 心跳超时回收失活连接并清理登记表
+[31m[1mError[22m: Unexpected server response: 503[39m
+[90m [2m❯[22m ClientRequest.<anonymous> node_modules/ws/lib/websocket.js:[2m984:7[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/28]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/03-websocket.test.ts[2m > [22mw WebSocket[2m > [22mw3 非白名单 Origin 的握手必须 403
+[31m[1mAssertionError[22m: 非白名单 Origin 应 403，实际状态行：HTTP/1.1 503 Service Unavailable: expected 503 to be 403 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 403[39m
+[31m+ 503[39m
+
+[36m [2m❯[22m verifier/03-websocket.test.ts:[2m65:91[22m[39m
+    [90m 63| [39m  [34mit[39m([32m"w3 非白名单 Origin 的握手必须 403"[39m[33m,[39m [35masync[39m () [33m=>[39m {
+    [90m 64| [39m    [35mconst[39m res [33m=[39m [35mawait[39m [33mH[39m[33m.[39m[34mwsHandshake[39m([33mH[39m[33m.[39m[33mPORT_A[39m[33m,[39m [32m"/ws/preview/1"[39m[33m,[39m [32m"http:/[39m…
+    [90m 65| [39m    [34mexpect[39m(res[33m.[39mstatus[33m,[39m [32m`非白名单 Origin 应 403，实际状态行：[39m[36m${[39mres[33m.[39mhead…
+    [90m   | [39m                                                                                          [31m^[39m
+    [90m 66| [39m    res[33m.[39msocket[33m.[39m[34mdestroy[39m()[33m;[39m
+    [90m 67| [39m  })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/28]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/04-guardian.test.ts[2m > [22md 进程守护[2m > [22md1 单元文件 Restart=on-failure、RestartSec 非零、有 StartLimit 熔断、走入口脚本
+[31m[1mAssertionError[22m: 必须 Restart=on-failure: expected false to be true // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- true[39m
+[31m+ false[39m
+
+[36m [2m❯[22m verifier/04-guardian.test.ts:[2m15:84[22m[39m
+    [90m 13| [39m  [34mit[39m([32m"d1 单元文件 Restart=on-failure、RestartSec 非零、有 StartLimit [39m…
+    [90m 14| [39m    [35mconst[39m txt [33m=[39m fs[33m.[39m[34mreadFileSync[39m(path[33m.[39m[34mjoin[39m([33mH[39m[33m.[39m[33mROOT[39m[33m,[39m [32m"deploy"[39m[33m,[39m [32m"attachhub[39m…
+    [90m 15| [39m    [34mexpect[39m([36m/^[ \t]*Restart=on-failure[ \t]*$/m[39m[33m.[39m[34mtest[39m(txt)[33m,[39m [32m"必须 Restar[39m…
+    [90m   | [39m                                                                                   [31m^[39m
+    [90m 16| [39m    [35mconst[39m sec [33m=[39m [36m/RestartSec=(\d+)/[39m[33m.[39m[34mexec[39m(txt)[33m;[39m
+    [90m 17| [39m    [34mexpect[39m(sec[33m,[39m [32m"必须显式 RestartSec"[39m)[33m.[39m[34mtoBeTruthy[39m()[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/28]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/04-guardian.test.ts[2m > [22md 进程守护[2m > [22md2 迁移默认模式幂等，入口脚本先迁移后监听且不重放
+[31m[1mAssertionError[22m: 入口不得用 --force 重放迁移: expected true to be false // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- false[39m
+[31m+ true[39m
+
+[36m [2m❯[22m verifier/04-guardian.test.ts:[2m37:61[22m[39m
+    [90m 35| [39m    [34mexpect[39m(srvIdx[33m,[39m [32m"入口必须启动 server.js"[39m)[33m.[39m[34mtoBeGreaterThan[39m([33m-[39m[34m1[39m)[33m;[39m
+    [90m 36| [39m    [34mexpect[39m(migIdx [33m<[39m srvIdx[33m,[39m [32m"必须先迁移后监听"[39m)[33m.[39m[34mtoBe[39m([35mtrue[39m)[33m;[39m
+    [90m 37| [39m    [34mexpect[39m(entry[33m.[39m[34mincludes[39m([32m"--force"[39m)[33m,[39m [32m"入口不得用 --force 重放迁移"[39m)[33m.[39m[34mt[39m…
+    [90m   | [39m                                                            [31m^[39m
+    [90m 38| [39m  })[33m;[39m
+    [90m 39| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/28]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/04-guardian.test.ts[2m > [22md 进程守护[2m > [22md3 端口被占：明确报 EADDRINUSE 并非零退出，不做重试循环
+[31m[1mAssertionError[22m: 端口被占时进程必须退出，不得无限重试: expected null not to be null[39m
+[36m [2m❯[22m verifier/04-guardian.test.ts:[2m46:46[22m[39m
+    [90m 44| [39m    [35mtry[39m {
+    [90m 45| [39m      [35mconst[39m exit [33m=[39m [35mawait[39m inst[33m.[39m[34mwaitForExit[39m([34m8000[39m)[33m;[39m
+    [90m 46| [39m      [34mexpect[39m(exit[33m,[39m [32m"端口被占时进程必须退出，不得无限重试"[39m)[33m.[39mnot[33m.[39m[34mtoBeNul[39m…
+    [90m   | [39m                                             [31m^[39m
+    [90m 47| [39m      [34mexpect[39m(exit[33m![39m[33m.[39mcode[33m,[39m [32m`退出码必须非零，实际 [39m[36m${[39mexit[33m![39m[33m.[39mcode[36m}[39m[32m`[39m)[33m.[39mnot[33m.[39m[34mtoB[39m…
+    [90m 48| [39m      [34mexpect[39m(inst[33m.[39m[34mout[39m()[33m,[39m [32m`输出必须含 EADDRINUSE 定位信息，实际：[39m[36m${[39minst…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/28]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/04-guardian.test.ts[2m > [22md 进程守护[2m > [22md4 缺必填环境变量：点名缺失变量并非零退出
+[31m[1mAssertionError[22m: 缺必填环境变量必须退出而不是静默取缺省: expected null not to be null[39m
+[36m [2m❯[22m verifier/04-guardian.test.ts:[2m59:47[22m[39m
+    [90m 57| [39m    [35mtry[39m {
+    [90m 58| [39m      [35mconst[39m exit [33m=[39m [35mawait[39m inst[33m.[39m[34mwaitForExit[39m([34m6000[39m)[33m;[39m
+    [90m 59| [39m      [34mexpect[39m(exit[33m,[39m [32m"缺必填环境变量必须退出而不是静默取缺省"[39m)[33m.[39mnot[33m.[39m[34mtoBeN[39m…
+    [90m   | [39m                                              [31m^[39m
+    [90m 60| [39m      [34mexpect[39m(exit[33m![39m[33m.[39mcode[33m,[39m [32m`退出码必须非零，实际 [39m[36m${[39mexit[33m![39m[33m.[39mcode[36m}[39m[32m`[39m)[33m.[39mnot[33m.[39m[34mtoB[39m…
+    [90m 61| [39m      [35mconst[39m out [33m=[39m inst[33m.[39m[34mout[39m()[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/28]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/04-guardian.test.ts[2m > [22md 进程守护[2m > [22md5 访问日志走 stdout，且不在启动目录落本机日志文件
+[31m[1mAssertionError[22m: 不得在启动目录写日志文件：C:\Users\Hzj\AppData\Local\Temp\ah-cwd-cVmqA0\logs\access.log: expected true to be false // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- false[39m
+[31m+ true[39m
+
+[36m [2m❯[22m verifier/04-guardian.test.ts:[2m77:135[22m[39m
+    [90m 75| [39m        [34mexpect[39m(inst[33m.[39m[34mout[39m()[33m,[39m [32m"访问日志必须出现在 stdout"[39m)[33m.[39m[34mtoMatch[39m([36m/GET \[39m…
+    [90m 76| [39m        [35mconst[39m files [33m=[39m [33mH[39m[33m.[39m[34mlistFilesRecursive[39m(cwd)[33m;[39m
+    [90m 77| [39m        [34mexpect[39m(files[33m.[39m[34msome[39m((f) [33m=>[39m f[33m.[39m[34mendsWith[39m([32m".log"[39m) [33m||[39m f[33m.[39m[34mincludes[39m([32m`[39m[36m${[39mp…
+    [90m   | [39m                                                                                                                                      [31m^[39m
+    [90m 78| [39m      } [35mfinally[39m {
+    [90m 79| [39m        [35mawait[39m inst[33m.[39m[34mstop[39m()[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/28]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/05-health.test.ts[2m > [22mh 健康检查[2m > [22mh1 数据库不可达：healthz 503 且 checks.db 点名 unreachable
+[31m[1mAssertionError[22m: 库不可达时 healthz 必须 503: expected 200 to be 503 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 503[39m
+[31m+ 200[39m
+
+[36m [2m❯[22m verifier/05-health.test.ts:[2m18:48[22m[39m
+    [90m 16| [39m    [35mtry[39m {
+    [90m 17| [39m      [35mconst[39m r [33m=[39m [35mawait[39m [33mH[39m[33m.[39m[34mrawRequest[39m([32m`[39m[36m${[39minst[33m.[39mbaseUrl[36m}[39m[32m/healthz`[39m)[33m;[39m
+    [90m 18| [39m      [34mexpect[39m(r[33m.[39mstatus[33m,[39m [32m"库不可达时 healthz 必须 503"[39m)[33m.[39m[34mtoBe[39m([34m503[39m)[33m;[39m
+    [90m   | [39m                                               [31m^[39m
+    [90m 19| [39m      [34mexpect[39m(r[33m.[39mjson[33m?.[39mchecks[33m?.[39mdb[33m,[39m [32m`checks.db 应点名数据库状态，实际：[39m[36m${[39m…
+    [90m 20| [39m    } [35mfinally[39m {
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/28]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/05-health.test.ts[2m > [22mh 健康检查[2m > [22mh2 共享存储不可写：healthz 503 且 checks.store 点名 unwritable
+[31m[1mAssertionError[22m: 存储不可写时 healthz 必须 503: expected 200 to be 503 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 503[39m
+[31m+ 200[39m
+
+[36m [2m❯[22m verifier/05-health.test.ts:[2m33:51[22m[39m
+    [90m 31| [39m      [35mtry[39m {
+    [90m 32| [39m        [35mconst[39m r [33m=[39m [35mawait[39m [33mH[39m[33m.[39m[34mrawRequest[39m([32m`[39m[36m${[39minst[33m.[39mbaseUrl[36m}[39m[32m/healthz`[39m)[33m;[39m
+    [90m 33| [39m        [34mexpect[39m(r[33m.[39mstatus[33m,[39m [32m"存储不可写时 healthz 必须 503"[39m)[33m.[39m[34mtoBe[39m([34m503[39m)[33m;[39m
+    [90m   | [39m                                                  [31m^[39m
+    [90m 34| [39m        [34mexpect[39m(r[33m.[39mjson[33m?.[39mchecks[33m?.[39mstore[33m,[39m [32m`checks.store 应点名存储状态，实[39m…
+    [90m 35| [39m      } [35mfinally[39m {
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/28]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/05-health.test.ts[2m > [22mh 健康检查[2m > [22mh3 正常实例：healthz 200 带版本与实例号且两项 checks 通过
+[31m[1mAssertionError[22m: version 必须形如 attachhub@<semver>: expected '' to match /^attachhub@\d+\.\d+\.\d+$/[39m
+
+[32m- Expected:[39m 
+/^attachhub@\d+\.\d+\.\d+$/
+
+[31m+ Received:[39m 
+""
+
+[36m [2m❯[22m verifier/05-health.test.ts:[2m49:80[22m[39m
+    [90m 47| [39m      [34mexpect[39m(r[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m 48| [39m      [34mexpect[39m(r[33m.[39mjson[33m?.[39mok)[33m.[39m[34mtoBe[39m([35mtrue[39m)[33m;[39m
+    [90m 49| [39m      [34mexpect[39m([33mString[39m(r[33m.[39mjson[33m?.[39mversion [33m??[39m [32m""[39m)[33m,[39m [32m"version 必须形如 attachhu[39m…
+    [90m   | [39m                                                                               [31m^[39m
+    [90m 50| [39m      [34mexpect[39m(r[33m.[39mjson[33m?.[39minstance[33m,[39m [32m"instance 必须回显 ATTACH_INSTANCE_ID"[39m)…
+    [90m 51| [39m      [34mexpect[39m(r[33m.[39mjson[33m?.[39mchecks[33m?.[39mdb)[33m.[39m[34mtoBe[39m([32m"up"[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/28]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/06-shutdown.test.ts[2m > [22ms 优雅停机[2m > [22ms1 SIGTERM 后在途转码完整返回，且进程 10 秒内以退出码 0 结束
+[31m[1mAssertionError[22m: 停机触发端点必须可达并应答: expected 503 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 503[39m
+
+[36m [2m❯[22m verifier/06-shutdown.test.ts:[2m44:44[22m[39m
+    [90m 42| [39m      [35mawait[39m [33mH[39m[33m.[39m[34msleep[39m([34m300[39m)[33m;[39m
+    [90m 43| [39m      [35mconst[39m trig [33m=[39m [35mawait[39m [33mH[39m[33m.[39m[34mrawRequest[39m([32m`http://127.0.0.1:[39m[36m${[39m[33mH[39m[33m.[39m[33mPORT_A[39m[36m}[39m[32m/ap[39m…
+    [90m 44| [39m      [34mexpect[39m(trig[33m.[39mstatus[33m,[39m [32m"停机触发端点必须可达并应答"[39m)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                                           [31m^[39m
+    [90m 45| [39m
+    [90m 46| [39m      [35mconst[39m resp [33m=[39m [35mawait[39m s[33m.[39mhttp[33m.[39m[34mreadResponse[39m()[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[20/28]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/06-shutdown.test.ts[2m > [22ms 优雅停机[2m > [22ms2 排空中不再接受新连接，但旧连接可继续观察直到排空完成
+[31m[1mAssertionError[22m: 排空开始后新 TCP 连接必须被拒绝: expected null to be 'ECONNREFUSED' // Object.is equality[39m
+
+[32m- Expected:[39m 
+"ECONNREFUSED"
+
+[31m+ Received:[39m 
+null
+
+[36m [2m❯[22m verifier/06-shutdown.test.ts:[2m80:45[22m[39m
+    [90m 78| [39m        }[33m,[39m [34m1500[39m)[33m.[39m[34munref[39m()[33m;[39m
+    [90m 79| [39m      })[33m;[39m
+    [90m 80| [39m      [34mexpect[39m(refused[33m,[39m [32m"排空开始后新 TCP 连接必须被拒绝"[39m)[33m.[39m[34mtoBe[39m([32m"ECONNRE[39m…
+    [90m   | [39m                                            [31m^[39m
+    [90m 81| [39m      [35mawait[39m [34mexpect[39m(s[33m.[39minst[33m.[39m[34mwaitForExit[39m([34m50[39m))[33m.[39mresolves[33m.[39m[34mtoBeNull[39m()[33m;[39m [90m// 还[39m…
+    [90m 82| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[21/28]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/06-shutdown.test.ts[2m > [22ms 优雅停机[2m > [22ms3 在途计数先大于零、排空后归零，进程干净退出
+[31m[1mAssertionError[22m: 必须提供 /api/__diag/inflight 在途计数端点: expected 503 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 503[39m
+
+[36m [2m❯[22m verifier/06-shutdown.test.ts:[2m97:65[22m[39m
+    [90m 95| [39m      [35mawait[39m [33mH[39m[33m.[39m[34msleep[39m([34m200[39m)[33m;[39m
+    [90m 96| [39m      [35mconst[39m before [33m=[39m [35mawait[39m [33mH[39m[33m.[39m[34mrawRequest[39m([32m`http://127.0.0.1:[39m[36m${[39m[33mH[39m[33m.[39m[33mPORT_A[39m[36m}[39m[32m/[39m…
+    [90m 97| [39m      [34mexpect[39m(before[33m.[39mstatus[33m,[39m [32m"必须提供 /api/__diag/inflight 在途计数端[39m…
+    [90m   | [39m                                                                [31m^[39m
+    [90m 98| [39m      [34mexpect[39m([33mNumber[39m(before[33m.[39mjson[33m?.[39mn)[33m,[39m [32m"在途转码期间计数必须 ≥1"[39m)[33m.[39m[34mtoBeGr[39m…
+    [90m 99| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22/28]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/06-shutdown.test.ts[2m > [22ms 优雅停机[2m > [22ms4 排空期间 healthz 返回 503
+[31m[1mAssertionError[22m: expected 409 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 409[39m
+
+[36m [2m❯[22m verifier/06-shutdown.test.ts:[2m131:34[22m[39m
+    [90m129| [39m      s[33m.[39mhttp[33m.[39m[34mrequest[39m([32m"GET"[39m[33m,[39m [32m"/healthz"[39m)[33m;[39m
+    [90m130| [39m      [35mconst[39m previewResp [33m=[39m [35mawait[39m s[33m.[39mhttp[33m.[39m[34mreadResponse[39m()[33m;[39m
+    [90m131| [39m      [34mexpect[39m(previewResp[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                                 [31m^[39m
+    [90m132| [39m      [35mconst[39m health [33m=[39m [35mawait[39m s[33m.[39mhttp[33m.[39m[34mreadResponse[39m()[33m;[39m
+    [90m133| [39m      [34mexpect[39m(health[33m.[39mstatus[33m,[39m [32m"排空期间 healthz 必须 503（摘流量），而不[39m…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[23/28]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/07-frontend.test.tsx[2m > [22mf 前端契约[2m > [22mf2 预览失败给出重试入口，点击后重新发起预览请求
+[31m[1mTestingLibraryElementError[22m: Unable to find an element by: [data-testid="preview-retry"]
+
+Ignored nodes: comments, script, style
+[36m<body>[31m
+  [36m<div>[31m
+    [36m<div[31m
+      [33mclass[31m=[32m"att-page"[31m
+    [36m>[31m
+      [36m<h1>[31m
+        [0m工单 AH-AC-1000 附件[0m
+      [36m</h1>[31m
+      [36m<input[31m
+        [33mdata-testid[31m=[32m"upload-file"[31m
+        [33mtype[31m=[32m"file"[31m
+      [36m/>[31m
+      [36m<div[31m
+        [33mdata-testid[31m=[32m"att-list"[31m
+      [36m>[31m
+        [36m<div[31m
+          [33mdata-testid[31m=[32m"att-item"[31m
+        [36m>[31m
+          [0ma.pdf[0m
+          [0m · [0m
+          [0m42[0m
+          [0m 字节[0m
+        [36m</div>[31m
+      [36m</div>[31m
+      [36m<button[31m
+        [33mdata-testid[31m=[32m"preview-btn"[31m
+      [36m>[31m
+        [0m预览[0m
+      [36m</button>[31m
+      [36m<div[31m
+        [33mdata-testid[31m=[32m"preview-error"[31m
+      [36m>[31m
+        [0m预览失败[0m
+      [36m</div>[31m
+    [36m</div>[31m
+  [36m</div>[31m
+[36m</body>[31m[39m
+[90m [2m❯[22m Object.getElementError node_modules/@testing-library/dom/dist/config.js:[2m37:19[22m[39m
+[90m [2m❯[22m node_modules/@testing-library/dom/dist/query-helpers.js:[2m76:38[22m[39m
+[90m [2m❯[22m node_modules/@testing-library/dom/dist/query-helpers.js:[2m52:17[22m[39m
+[90m [2m❯[22m node_modules/@testing-library/dom/dist/query-helpers.js:[2m95:19[22m[39m
+[36m [2m❯[22m verifier/07-frontend.test.tsx:[2m91:26[22m[39m
+    [90m 89| [39m    fireEvent[33m.[39m[34mclick[39m(screen[33m.[39m[34mgetByTestId[39m([32m"preview-btn"[39m))[33m;[39m
+    [90m 90| [39m    [35mawait[39m [34mwaitFor[39m(() [33m=>[39m [34mexpect[39m(screen[33m.[39m[34mgetByTestId[39m([32m"preview-error"[39m))[33m.[39m[34mto[39m…
+    [90m 91| [39m    [35mconst[39m retry [33m=[39m screen[33m.[39m[34mgetByTestId[39m([32m"preview-retry"[39m)[33m;[39m
+    [90m   | [39m                         [31m^[39m
+    [90m 92| [39m    [34mexpect[39m(retry[33m,[39m [32m"预览失败必须提供重试入口"[39m)[33m.[39m[34mtoBeTruthy[39m()[33m;[39m
+    [90m 93| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[24/28]⎯[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯[1m[7m Unhandled Errors [27m[22m⎯⎯⎯⎯⎯⎯[39m
+[31m[1m
+Vitest caught 1 unhandled error during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.[22m[39m
+
+[31m⎯⎯⎯⎯[1m[7m Unhandled Rejection [27m[22m⎯⎯⎯⎯⎯[39m
+[31m[1mError[22m: read ECONNRESET[39m
+[90m [2m❯[22m TCP.onStreamRead node:internal/stream_base_commons:[2m216:20[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ errno: -4077, code: 'ECONNRESET', syscall: 'read' }[39m
+[31mThis error originated in "[1mverifier/01-multi-instance.test.ts[22m" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.[39m
+[31mThe latest test that might've caused the error is "[1mverifier/01-multi-instance.test.ts[22m". It might mean one of the following:
+- The error was thrown, while Vitest was running this test.
+- If the error occurred after the test had been completed, this was the last documented test before it was thrown.[39m
+[31m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[39m
+
+[2m Test Files [22m [1m[31m7 failed[39m[22m[90m (7)[39m
+[2m      Tests [22m [1m[31m28 failed[39m[22m[2m | [22m[1m[32m2 passed[39m[22m[90m (30)[39m
+[2m     Errors [22m [1m[31m1 error[39m[22m
+[2m   Start at [22m 12:58:30
+[2m   Duration [22m 124.32s[2m (transform 220ms, setup 0ms, collect 481ms, tests 112.58s, environment 811ms, prepare 592ms)[22m
+
