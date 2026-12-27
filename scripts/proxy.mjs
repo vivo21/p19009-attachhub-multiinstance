@@ -127,6 +127,11 @@ server.on("upgrade", (req, socket, head) => {
       "x-forwarded-proto": SCHEME,
       upgrade: req.headers.upgrade ?? "websocket",
       connection: "Upgrade",
+      // 握手必需的 sec-websocket-* 头族逐一透传（nginx 的 proxy_set_header 语义）
+      "sec-websocket-key": req.headers["sec-websocket-key"] ?? "",
+      "sec-websocket-version": req.headers["sec-websocket-version"] ?? "13",
+      ...(req.headers["sec-websocket-protocol"] ? { "sec-websocket-protocol": req.headers["sec-websocket-protocol"] } : {}),
+      ...(req.headers["sec-websocket-extensions"] ? { "sec-websocket-extensions": req.headers["sec-websocket-extensions"] } : {}),
       ...(req.headers.origin ? { origin: req.headers.origin } : {}),
     },
     agent: false,

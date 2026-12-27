@@ -67,17 +67,19 @@ export function startServer(argv: string[]): void {
   let draining = false;
   let inflight = 0;
 
-  // 访问日志只走 stdout（容器/守护采集），不再写本机文件
+  // 访问日志只走 stdout（容器/守护采集），不再写本机文件。
+  // 排空中 /api/__diag/* 是唯一观察通道：不拒、也不计入在途（否则计数永远不归零）。
   app.use((req, res, next) => {
-    if (draining) {
+    const isDiag = req.path.startsWith("/api/__diag");
+    if (draining && !isDiag) {
       res.setHeader("Retry-After", "5");
       res.status(503).json({ error: { code: "DRAINING", message: "实例正在排空停机" } });
       return;
     }
-    inflight += 1;
+    if (!isDiag) inflight += 1;
     let decided = false;
     const dec = () => {
-      if (!decided) {
+      if (!decided && !isDiag) {
         decided = true;
         inflight -= 1;
       }
@@ -113,6 +115,12 @@ export function startServer(argv: string[]): void {
   });
   app.get("/api/__diag/ws", (_req, res) => {
     res.json({ clients: wsClients.size });
+  });
+  // 停机触发器必须注册在 /api 兜底 404 之前（Express 按注册序匹配）。
+  // Windows 无法向子进程投递可捕获 SIGTERM：本触发器与 SIGTERM 走同一条排空路径（TASK §4）。
+  app.post("/api/__shutdown", (_req, res) => {
+    res.json({ ok: true, inflight });
+    beginShutdown("api-trigger");
   });
 
   // /api 未命中必须回 JSON 404，不许被 SPA 回退吞成首页（TASK §3.3）
@@ -262,8 +270,11 @@ export function startServer(argv: string[]): void {
     }
     wsClients.clear();
     const t0 = Date.now();
+    let zeroAt: number | null = null;
     const iv = setInterval(() => {
-      if (inflight <= 0) {
+      if (inflight <= 0 && zeroAt === null) zeroAt = Date.now();
+      // 归零后再留 300ms 宽限：排空观察通道（__diag）上的流水请求必须还能拿到答复。
+      if (zeroAt !== null && Date.now() - zeroAt >= 300) {
         clearInterval(iv);
         clearInterval(heartbeat);
         clearInterval(pump);
@@ -272,7 +283,7 @@ export function startServer(argv: string[]): void {
         } catch {
           /* noop */
         }
-        setTimeout(() => process.exit(0), 50);
+        process.exit(0);
       } else if (Date.now() - t0 > 8000) {
         clearInterval(iv);
         console.error(`drain window exceeded with inflight=${inflight}`);
@@ -285,10 +296,6 @@ export function startServer(argv: string[]): void {
       }
     }, 50);
   }
-  app.post("/api/__shutdown", (req, res) => {
-    res.json({ ok: true, inflight });
-    beginShutdown("api-trigger");
-  });
   process.on("SIGTERM", () => beginShutdown("SIGTERM"));
   process.on("SIGINT", () => beginShutdown("SIGINT"));
 
