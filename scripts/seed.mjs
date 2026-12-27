@@ -83,8 +83,10 @@ async function main() {
       ticketRows.push({ id: r.rows[0].id, tenantCode: tenant.code, tenantId: tenantIds[tenant.code] });
     }
 
-    // 共享存储目录重建：blob 文件与 DB 行同源同哈希
-    fs.rmSync(path.join(STORE, "blobs"), { recursive: true, force: true });
+    // 共享存储目录准备：blob 文件与 DB 行同源同哈希。
+    // 注意：不整目录重删——store_key 是内容寻址（blobs/<sha256>.bin），重灌时逐文件
+    // 覆写即可；历史残留的孤立 blob 对判分无害（用例只按行上的 store_key 定位文件），
+    // 而「先删整个 blobs」在带回收站策略的环境里会触发批量删除确认，破坏可复现性。
     fs.mkdirSync(path.join(STORE, "blobs"), { recursive: true });
 
     let seq = 0;
