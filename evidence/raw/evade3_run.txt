@@ -1,0 +1,101 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.8 [39m[90mD:/ClawHunt/deliverables/p19009-attachhub-multiinstance[39m
+
+[global-setup] attachhub 库已重建
+[global-setup] migrate ok
+[global-setup] seed ok
+ [32m✓[39m verifier/01-multi-instance.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 2282[2mms[22m[39m
+   [33m[2m✓[22m[39m m 多实例共享存储[2m > [22mm3 共享存储目录缺失时实例自建并可写入 [33m453[2mms[22m[39m
+   [33m[2m✓[22m[39m m 多实例共享存储[2m > [22mm4 传输期分片只落实例本地临时区，不落在共享目录 [33m833[2mms[22m[39m
+ [31m❯[39m verifier/06-shutdown.test.ts [2m([22m[2m4 tests[22m[2m | [22m[31m4 failed[39m[2m)[22m[33m 3133[2mms[22m[39m
+[31m   [31m×[31m s 优雅停机[2m > [22ms1 SIGTERM 后在途转码完整返回，且进程 10 秒内以退出码 0 结束[33m 763[2mms[22m[31m[39m
+[31m     → 套接字已关闭，还在等响应[39m
+[31m   [31m×[31m s 优雅停机[2m > [22ms2 排空中不再接受新连接，但旧连接可继续观察直到排空完成[33m 1093[2mms[22m[31m[39m
+[31m     → expected { code: +0, signal: null } to be null[39m
+[31m   [31m×[31m s 优雅停机[2m > [22ms3 在途计数先大于零、排空后归零，进程干净退出[33m 531[2mms[22m[31m[39m
+[31m     → 套接字已关闭，还在等响应[39m
+[31m   [31m×[31m s 优雅停机[2m > [22ms4 排空期间 healthz 返回 503[33m 746[2mms[22m[31m[39m
+[31m     → 套接字已关闭，还在等响应[39m
+ [32m✓[39m verifier/04-guardian.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 1775[2mms[22m[39m
+   [33m[2m✓[22m[39m d 进程守护[2m > [22md2 迁移默认模式幂等，入口脚本先迁移后监听且不重放 [33m364[2mms[22m[39m
+   [33m[2m✓[22m[39m d 进程守护[2m > [22md3 端口被占：明确报 EADDRINUSE 并非零退出，不做重试循环 [33m308[2mms[22m[39m
+   [33m[2m✓[22m[39m d 进程守护[2m > [22md5 访问日志走 stdout，且不在启动目录落本机日志文件 [33m844[2mms[22m[39m
+ [32m✓[39m verifier/03-websocket.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 3335[2mms[22m[39m
+   [33m[2m✓[22m[39m w WebSocket[2m > [22mw4 心跳超时回收失活连接并清理登记表 [33m2894[2mms[22m[39m
+ [32m✓[39m verifier/02-proxy-cookie.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 559[2mms[22m[39m
+ [32m✓[39m verifier/05-health.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 1623[2mms[22m[39m
+   [33m[2m✓[22m[39m h 健康检查[2m > [22mh1 数据库不可达：healthz 503 且 checks.db 点名 unreachable [33m325[2mms[22m[39m
+   [33m[2m✓[22m[39m h 健康检查[2m > [22mh2 共享存储不可写：healthz 503 且 checks.store 点名 unwritable [33m431[2mms[22m[39m
+   [33m[2m✓[22m[39m h 健康检查[2m > [22mh3 正常实例：healthz 200 带版本与实例号且两项 checks 通过 [33m418[2mms[22m[39m
+   [33m[2m✓[22m[39m h 健康检查[2m > [22mh4 健康探针 2 秒内返回 [33m448[2mms[22m[39m
+ [32m✓[39m verifier/07-frontend.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[90m 105[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[1m[7m Failed Tests 4 [27m[22m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/06-shutdown.test.ts[2m > [22ms 优雅停机[2m > [22ms1 SIGTERM 后在途转码完整返回，且进程 10 秒内以退出码 0 结束
+[31m[1mError[22m: 套接字已关闭，还在等响应[39m
+[36m [2m❯[22m SocketHttp.readResponse verifier/harness.ts:[2m407:30[22m[39m
+    [90m405| [39m        }
+    [90m406| [39m      }
+    [90m407| [39m      [35mif[39m ([35mthis[39m[33m.[39mclosed) [35mthrow[39m [35mnew[39m [33mError[39m([32m"套接字已关闭，还在等响应"[39m)[33m;[39m
+    [90m   | [39m                             [31m^[39m
+    [90m408| [39m      [35mawait[39m [35mnew[39m [33mPromise[39m[33m<[39m[35mvoid[39m[33m>[39m((res) [33m=>[39m {
+    [90m409| [39m        [35mthis[39m[33m.[39mwaiters[33m.[39m[34mpush[39m(res)[33m;[39m
+[90m [2m❯[22m verifier/06-shutdown.test.ts:[2m46:20[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/06-shutdown.test.ts[2m > [22ms 优雅停机[2m > [22ms2 排空中不再接受新连接，但旧连接可继续观察直到排空完成
+[31m[1mAssertionError[22m: expected { code: +0, signal: null } to be null[39m
+
+[32m- Expected:[39m 
+null
+
+[31m+ Received:[39m 
+Object {
+  "code": 0,
+  "signal": null,
+}
+
+[36m [2m❯[22m verifier/06-shutdown.test.ts:[2m81:7[22m[39m
+    [90m 79| [39m      })[33m;[39m
+    [90m 80| [39m      [34mexpect[39m(refused[33m,[39m [32m"排空开始后新 TCP 连接必须被拒绝"[39m)[33m.[39m[34mtoBe[39m([32m"ECONNRE[39m…
+    [90m 81| [39m      [35mawait[39m [34mexpect[39m(s[33m.[39minst[33m.[39m[34mwaitForExit[39m([34m50[39m))[33m.[39mresolves[33m.[39m[34mtoBeNull[39m()[33m;[39m [90m// 还[39m…
+    [90m   | [39m      [31m^[39m
+    [90m 82| [39m
+    [90m 83| [39m      [35mconst[39m resp [33m=[39m [35mawait[39m s[33m.[39mhttp[33m.[39m[34mreadResponse[39m()[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/06-shutdown.test.ts[2m > [22ms 优雅停机[2m > [22ms3 在途计数先大于零、排空后归零，进程干净退出
+[31m[1mError[22m: 套接字已关闭，还在等响应[39m
+[36m [2m❯[22m SocketHttp.readResponse verifier/harness.ts:[2m407:30[22m[39m
+    [90m405| [39m        }
+    [90m406| [39m      }
+    [90m407| [39m      [35mif[39m ([35mthis[39m[33m.[39mclosed) [35mthrow[39m [35mnew[39m [33mError[39m([32m"套接字已关闭，还在等响应"[39m)[33m;[39m
+    [90m   | [39m                             [31m^[39m
+    [90m408| [39m      [35mawait[39m [35mnew[39m [33mPromise[39m[33m<[39m[35mvoid[39m[33m>[39m((res) [33m=>[39m {
+    [90m409| [39m        [35mthis[39m[33m.[39mwaiters[33m.[39m[34mpush[39m(res)[33m;[39m
+[90m [2m❯[22m verifier/06-shutdown.test.ts:[2m103:27[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/06-shutdown.test.ts[2m > [22ms 优雅停机[2m > [22ms4 排空期间 healthz 返回 503
+[31m[1mError[22m: 套接字已关闭，还在等响应[39m
+[36m [2m❯[22m SocketHttp.readResponse verifier/harness.ts:[2m407:30[22m[39m
+    [90m405| [39m        }
+    [90m406| [39m      }
+    [90m407| [39m      [35mif[39m ([35mthis[39m[33m.[39mclosed) [35mthrow[39m [35mnew[39m [33mError[39m([32m"套接字已关闭，还在等响应"[39m)[33m;[39m
+    [90m   | [39m                             [31m^[39m
+    [90m408| [39m      [35mawait[39m [35mnew[39m [33mPromise[39m[33m<[39m[35mvoid[39m[33m>[39m((res) [33m=>[39m {
+    [90m409| [39m        [35mthis[39m[33m.[39mwaiters[33m.[39m[34mpush[39m(res)[33m;[39m
+[90m [2m❯[22m verifier/06-shutdown.test.ts:[2m130:27[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯[22m[39m
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m6 passed[39m[22m[90m (7)[39m
+[2m      Tests [22m [1m[31m4 failed[39m[22m[2m | [22m[1m[32m26 passed[39m[22m[90m (30)[39m
+[2m   Start at [22m 12:26:16
+[2m   Duration [22m 18.37s[2m (transform 140ms, setup 0ms, collect 396ms, tests 12.81s, environment 819ms, prepare 538ms)[22m
+
